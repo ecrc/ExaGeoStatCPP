@@ -124,7 +124,7 @@ def main():
                 mismatches.append('evaluation_theta')
         except ValueError:
             mismatches.append('evaluation_theta')
-        factor_lines = [line for line in raw.splitlines() if re.search(r': hicma_parsec_cholesky\s', line)]
+        factor_lines = [line for line in raw.splitlines() if re.search(r': hicma_parsec_cholesky\t', line)]
         tile_counts = {}
         if len(factor_lines) == 1:
             tile_counts = {k: float(v) for k, v in re.findall(r'nb_dense_(dp|sp|hp|fp8)=\s*(' + NUMBER + ')', factor_lines[0])}

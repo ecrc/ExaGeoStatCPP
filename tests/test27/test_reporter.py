@@ -22,6 +22,7 @@ if os.environ.get('TEST_BAD')=='mx' and mx:native=0
 if os.environ.get('TEST_BAD')=='cache' and not base:cache=0
 if os.environ.get('TEST_BAD')=='fallback':fp8=0
 if os.environ.get('TEST_BAD')=='mode':mode=5
+print(': hicma_parsec_cholesky here: wrapper timing')
 print(f': hicma_parsec_cholesky\\tNB= {nb} N= {n} nb_dense_dp= {(n//nb)*(n//nb+1)//2} nb_dense_sp= 0 nb_dense_hp= 0 nb_dense_fp8= 0')
 print(f"EXAGEOSTAT_MP_CONFIG preset={p} mode={mode} runtime={0 if p.startswith('offline') else 1} fp8_enabled={fp8} mx={'mxfp8' if mx else 'none'} gemm_sp={'fp32' if base else 'bf16x9'} cache={cache} N={n} NB={nb} gpus=1 problem=8 noise=1e-6 adaptive=1 memory=1 scaling=0 fixedacc=1e-6 mx_native={native} gemm_sp_resolved={0 if base else 2} HNB=512")
 print('0- Model Parameters (variance, range, smoothness): (1, 0.1, 0.5) ----> LogLi: -123.5')
@@ -36,7 +37,7 @@ class TestReporter(unittest.TestCase):
             result=subprocess.run([sys.executable,str(SCRIPT),'--exe',str(exe),'--n','4096','--nb','4096','--out',str(root/'out')],env=env,text=True,capture_output=True)
             return result,json.loads((root/'out/summary.json').read_text())
 
-    def test_all_six_native_pass(self):
+    def test_all_six_native_pass_with_wrapper_line(self):
         result,rows=self.run_case()
         self.assertEqual(result.returncode,0,result.stderr+result.stdout)
         self.assertEqual(len(rows),6)

@@ -180,10 +180,29 @@ but that run did not exercise FP8/MX arithmetic. A nonzero-tier workload is
 needed to validate those kernels specifically. Matrix accuracy is not a bound
 on LLH error.
 
+## MPI compatibility and log parsing
+
+Both CMake builds set `-DOMPI_SKIP_MPICXX -DMPICH_SKIP_MPICXX` in
+`CMAKE_CXX_FLAGS` to disable legacy MPI C++ bindings. With Open MPI 4.1.6,
+a binding link error can otherwise appear as the misleading configure error
+"HiCMA-X is too old". These flags also apply on other GPU architectures.
+
+The reporter selects the native factorization line using the literal tab after
+`: hicma_parsec_cholesky\t`. A space also matches the wrapper timing line,
+which previously caused false `FAILED` results despite successful likelihoods.
+
 ## Validation status
 
-The reporter regression tests and a compile check of the reporting fields have
-passed. Earlier single-LLH application tests and independent CPU comparisons
-are recorded in [../../docs/test27-validation.json](../../docs/test27-validation.json).
-**This fresh Blackwell installation and all-six GPU execution have not yet been
-observed on your machine.** Inspect the actual reports before declaring success.
+A user-supplied GB200 test report confirms that branch commit `f27294b`, with
+the two compatibility/parser fixes above, builds and runs all six configurations
+and prints `ALL_SIX_CONFIGURATIONS_PASSED`. The reported six LLHs agree with
+an FP64 reference of approximately -584732.556 to within 0.44 absolute LLH.
+Raw GB200 logs and individual LLHs were not supplied here; this records the
+reported result rather than a new independently inspected GPU run. This is a
+single-evaluation test, not evidence of optimizer convergence or a bound on LLH
+error for other inputs. Inspect FP8-tier tile counts to establish kernel coverage.
+
+Earlier application tests and independent CPU comparisons are recorded in
+[../../docs/test27-validation.json](../../docs/test27-validation.json).
+The local reporter regression suite includes both the native tab-delimited
+factorization line and the wrapper timing line in the same log.

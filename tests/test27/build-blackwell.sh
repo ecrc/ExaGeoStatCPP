@@ -50,7 +50,7 @@ if [[ "$phase" != --run-only ]]; then
         -DPARSEC_MAX_DEP_OUT_COUNT=16 '-DDPLASMA_PRECISIONS=s;d' -DBLA_VENDOR=OpenBLAS \
         "-DCMAKE_PREFIX_PATH=$OB;$GSL_PREFIX" "-DGSL_CBLAS_LIBRARY=$OB/lib/libopenblas.so" \
         "-DCMAKE_C_FLAGS=-DLAPACKE_UTILS -I$OB/include -Wno-error=incompatible-pointer-types -Wno-error=implicit-function-declaration -Wno-error=int-conversion" \
-        "-DCMAKE_CXX_FLAGS=-I$OB/include" "-DCMAKE_CUDA_FLAGS=-I$OB/include"
+        "-DCMAKE_CXX_FLAGS=-DOMPI_SKIP_MPICXX -DMPICH_SKIP_MPICXX -I$OB/include" "-DCMAKE_CUDA_FLAGS=-I$OB/include"
     cmake --build "$BW_ROOT/build-hicma" --parallel "$JOBS"
     cmake --install "$BW_ROOT/build-hicma"
 
@@ -60,7 +60,7 @@ if [[ "$phase" != --run-only ]]; then
     cmake -S "$BW_ROOT/src/ExaGeoStatCPP" -B "$BW_ROOT/build-exageostat" \
         -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$EXA_PREFIX" \
         -DRUNTIME_TYPE=PARSEC -DUSE_CUDA=OFF -DBUILD_TESTS=ON -DBUILD_EXAMPLES=ON -DBUILD_DOCS=OFF \
-        -DBLA_VENDOR=OpenBLAS "-DCMAKE_C_FLAGS=-I$OB/include" "-DCMAKE_CXX_FLAGS=-I$OB/include" \
+        -DBLA_VENDOR=OpenBLAS "-DCMAKE_C_FLAGS=-I$OB/include" "-DCMAKE_CXX_FLAGS=-DOMPI_SKIP_MPICXX -DMPICH_SKIP_MPICXX -I$OB/include" \
         "-DBLAS_LIBRARIES=$OB/lib/libopenblas.so" "-DLAPACK_LIBRARIES=$OB/lib/libopenblas.so" \
         "-DLAPACKE_LIBRARIES=$OB/lib/libopenblas.so" "-DLAPACKE_INCLUDE_DIRS=$OB/include"
     cmake --build "$BW_ROOT/build-exageostat" --parallel "$JOBS"
