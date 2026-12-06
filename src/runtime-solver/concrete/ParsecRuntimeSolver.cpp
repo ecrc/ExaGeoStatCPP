@@ -413,14 +413,15 @@ auto *parsec = (parsec_context_t *) ExaGeoStatHardware::GetParsecContext();
 #endif
 
     if (rank == 0) {
-        fprintf(stderr, "EXAGEOSTAT_MP_CONFIG preset=%s mode=%d runtime=%d fp8_enabled=%d mx=%s gemm_sp=%s cache=%d N=%d NB=%d gpus=%d problem=%d noise=%.17g adaptive=%d memory=%d scaling=%d fixedacc=%.17g\n",
+        fprintf(stderr, "EXAGEOSTAT_MP_CONFIG preset=%s mode=%d runtime=%d fp8_enabled=%d mx=%s gemm_sp=%s cache=%d N=%d NB=%d gpus=%d problem=%d noise=%.17g adaptive=%d memory=%d scaling=%d fixedacc=%.17g mx_native=%d gemm_sp_resolved=%d HNB=%d\n",
             aConfigurations.GetMPConfiguration().c_str(), hicma_params->kind_of_cholesky,
             hicma_params->adaptive_decision_runtime, hicma_params->fp8_enabled,
             hicma_params->mx_format_name ? hicma_params->mx_format_name : "none",
             hicma_params->gemm_sp_arg ? hicma_params->gemm_sp_arg : "fp32",
             hicma_params->operand_cache, hicma_params->N, hicma_params->NB,
             hicma_params->gpus, hicma_params->kind_of_problem, hicma_params->noise, hicma_params->adaptive_decision,
-            hicma_params->adaptive_memory, hicma_params->fp8_scaling, hicma_params->fixedacc);
+            hicma_params->adaptive_memory, hicma_params->fp8_scaling, hicma_params->fixedacc,
+            hicma_params->mx_native, static_cast<int>(hicma_params->gemm_sp), hicma_params->HNB);
     }
 
     if (hicma_params->info != 0) {

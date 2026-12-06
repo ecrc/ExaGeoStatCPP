@@ -65,8 +65,9 @@ Each configuration runs in a fresh process. The script requires exit0, exactly
 one finite LLH, the expected reported mode8/offline or10/online and resolved
 precision flags, and identical archived coordinate/observation hashes. Raw logs,
 commands, inputs and CSV/JSON summaries are retained; an existing output directory
-is never overwritten. Unsupported configurations have no LLH. `OK_FP16_FALLBACK`
-explicitly identifies a GPU without native FP8. Exit2 means at least one preset
+is never overwritten. Unsupported configurations have no LLH. Native FP8 is required by default.
+The optional `--allow-fp16-fallback` diagnostic flag permits `OK_FP16_FALLBACK`
+rows but never an overall success. Exit2 means at least one preset
 is unsupported, failed, timed out or used the FP16 fallback; exit0 requires all
 six native configurations to succeed.
 
@@ -77,3 +78,15 @@ Cholesky. The backend's adaptive descriptor is not passed directly into DPLASMA'
 datatype/memory-registration wrapper. Additional host memory is therefore used.
 The MP Matern kernel uses a fixed nugget1e-6 and converts the external range to
 STARSH's range convention (backend beta=external beta*sqrt(2*nu)).
+
+For all six on Blackwell, build HiCMA-X for the actual Blackwell architecture
+(e.g.100a for GB200), using CUDA13/cuBLAS13, and rebuild this ExaGeoStatCPP
+branch against that installation. Do not reuse a GV100-only backend build.
+On a one-rank allocated GPU run `test27` without `--allow-fp16-fallback`.
+Success requires `ALL_SIX_CONFIGURATIONS_PASSED` and exit0. The script verifies
+resolved GEMM policy, MX-native enablement, cache policy, external theta and the
+complete lower-triangle precision tile counts as well as the existing checks.
+Recorded FP8-tier tile counts distinguish a format being enabled from actually
+selecting that tier. Zero selected FP8-tier tiles does not validate MX arithmetic;
+that requires a workload where the policy selects FP8-tier GEMMs. Actual Blackwell
+execution has not yet been observed by this agent.
