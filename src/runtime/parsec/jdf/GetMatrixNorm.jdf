@@ -81,8 +81,8 @@ GetMatrixNormConstructor(parsec_tiled_matrix_t *apADesc, int aUpperLower, int aN
 {
 
     /* Check input arguments */
-    if (aUpperLower != PlasmaLower) {
-        dplasma_error("STARSH_appr_New", "illegal value of uplo, should be PlasmaLower\n");
+    if (aUpperLower != dplasmaLower) {
+        fprintf(stderr, "GetMatrixNorm: illegal value of uplo, should be dplasmaLower\n");
         return NULL;
     }
 

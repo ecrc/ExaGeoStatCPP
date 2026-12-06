@@ -15,6 +15,7 @@
 
 #include <utilities/Logger.hpp>
 #include <configurations/Validator.hpp>
+#include <configurations/HiCMAMixedPrecision.hpp>
 #include <helpers/LocationPatterns.hpp>
 
 using namespace std;
@@ -22,6 +23,10 @@ using namespace exageostat::common;
 using namespace exageostat::configurations::validator;
 
 const unordered_map<string, function<any(const string &)>> Validator::mCheckersMap = {
+        {"MPConfiguration", [](const string &value) -> any {
+            exageostat::configurations::HiCMAMixedPrecisionArguments(value, 8192, 4096, 1, 6);
+            return value;
+        }},
         {"LocationPattern", [](const string &value) -> any { return exageostat::helpers::LocationPatterns::Validate(value); }},
         {"Theta",          [](const string &value) -> any { return CheckThetaValue(value); }},
         {"Tolerance",      [](const string &value) -> any { return CheckToleranceValue(value); }},
@@ -37,6 +42,7 @@ const unordered_map<string, function<any(const string &)>> Validator::mCheckersM
 };
 
 const std::unordered_map<std::string, std::string> Validator::mArgumentToCategoryMap = {
+        {"mpconfiguration", "MPConfiguration"},
         {"locationpattern", "LocationPattern"},
         {"n",                 "Numerical"},
         {"kernel",            "Kernel"},

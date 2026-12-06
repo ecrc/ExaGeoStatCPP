@@ -263,7 +263,7 @@ int InverseSHT(parsec_context_t *apContext, parsec_tiled_matrix_t *apFSpatialDes
  */
 void MatrixCompress(parsec_context_t *apContext, double *apNormGlobal, int aUpperLower, int aBandSizeDense, int aNT,
                     int aMaxRank, int aN, int aAdaptiveDecision, int aTolerance, int aSendFullTile, int aAutoBand,
-                    int aGpus, hicma_parsec_data_t *apHicmaData, starsh_params_t *apParamsKernel);
+                    int aGpus, int aDenseContiguous, hicma_parsec_data_t *apHicmaData, starsh_params_t *apParamsKernel);
 
 /**
  * @brief Generates a matrix for use in Parsec computations.

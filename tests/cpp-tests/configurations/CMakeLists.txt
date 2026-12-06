@@ -11,6 +11,7 @@
 set(EXAGEOSTAT_TESTFILES
 
         ${CMAKE_CURRENT_SOURCE_DIR}/TestConfigurations.cpp
+        ${CMAKE_CURRENT_SOURCE_DIR}/TestHiCMAMixedPrecision.cpp
 
         ${EXAGEOSTAT_TESTFILES}
         PARENT_SCOPE

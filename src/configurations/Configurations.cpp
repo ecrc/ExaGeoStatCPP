@@ -13,6 +13,7 @@
 **/
 
 #include <configurations/Configurations.hpp>
+#include <configurations/HiCMAMixedPrecision.hpp>
 #include <configurations/Validator.hpp>
 #include <configurations/Parser.hpp>
 #include <utilities/Logger.hpp>
@@ -80,6 +81,13 @@ void Configurations::InitializeArguments(const int &aArgC, char **apArgV, const 
 }
 
 void Configurations::ValidateConfiguration() {
+    HiCMAMixedPrecisionArguments(GetMPConfiguration(), GetProblemSize(), GetDenseTileSize(),
+                                GetGPUsNumbers(), GetAccuracy());
+#if DEFAULT_RUNTIME
+    if (GetMPConfiguration() != "none")
+        throw std::invalid_argument("MP configurations require the PaRSEC runtime");
+#endif
+
 
     // Throw Errors if any of these arguments aren't given by the user.
     if (GetProblemSize() == 0 && GetIsSynthetic()) {
@@ -251,6 +259,7 @@ void Configurations::PrintUsage() {
     LOGGER("--accuracy : Used to set the accuracy when using tlr.")
     LOGGER("--band_dense=value : Used to set the dense band double precision, Used with PaRSEC runtime only.")
     LOGGER("--objects_number=value : Used to set the number of objects (number of viruses within a population), Used with PaRSEC runtime only.")
+    LOGGER("--mp_configuration=none|offline-base|online-base|offline-tuned|online-tuned|offline-tuned-mx|online-tuned-mx : HiCMA-X GPU preset; accuracy remains a separate exponent.")
     LOGGER("--adaptive_decision=value : Used to set the adaptive decision of each tile's format using norm approach, if enabled, otherwise 0, Used with PaRSEC runtime only.")
     LOGGER("--add_diagonal=value : Used to add this number to diagonal elements to make the matrix positive definite in electrodynamics problem, Used with PaRSEC runtime only.")
     LOGGER("--file_time_slot=value : Used to set time slot per file, Used with PaRSEC runtime only.")

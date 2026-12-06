@@ -249,7 +249,7 @@ auto *parsec = (parsec_context_t *) ExaGeoStatHardware::GetParsecContext();
     START_TIMING(dzcpy_time);
     if (iter_count == 0) {
         VERBOSE("Save copy of the original Z vector...");
-        dplasma_dlacpy(parsec, PlasmaUpperLower, descZ, descZcpy);
+        dplasma_dlacpy(parsec, dplasmaUpperLower, descZ, descZcpy);
         VERBOSE(" Done.\n");
     }
     STOP_TIMING(dzcpy_time);
@@ -257,7 +257,7 @@ auto *parsec = (parsec_context_t *) ExaGeoStatHardware::GetParsecContext();
    { START_TIMING(dzcpy_time);
     if(iter_count > 0) {
         VERBOSE("Re-store the original Z vector...");
-        dplasma_dlacpy(parsec, PlasmaUpperLower, descZcpy, descZ);
+        dplasma_dlacpy(parsec, dplasmaUpperLower, descZcpy, descZ);
         VERBOSE(" Done.\n");
     }
     STOP_TIMING(dzcpy_time);
@@ -506,7 +506,8 @@ auto *parsec = (parsec_context_t *) ExaGeoStatHardware::GetParsecContext();
         parsec_context_wait(parsec);
         dplasma_dtrsm_Destruct(parsec_dtrsm);
         STOP_TIMING(time_solve);
-        flops += FLOPS_DTRSM(PlasmaLeft, N, NRHS);
+        // Real left triangular solve: N*N operations per right-hand side.
+        flops += static_cast<double>(N) * N * NRHS;
         VERBOSE(" Done.\n");
 
 #if DEBUG_INFO
@@ -530,7 +531,7 @@ auto *parsec = (parsec_context_t *) ExaGeoStatHardware::GetParsecContext();
 		parsec_data_collection_set_key((parsec_data_collection_t*)&descZ0, "descZ0");
         dplasma_dlacpy( parsec, matrix_UpperLower, descZ, (parsec_tiled_matrix_t *)&descZ0 );
 		parsec_taskpool_t *parsec_dgemm = NULL;
-		parsec_dgemm = dplasma_dgemm_New( PlasmaTrans, PlasmaNoTrans, 1.0, descZ, (parsec_tiled_matrix_t *)&descZ0, 0.0, descproduct );
+		parsec_dgemm = dplasma_dgemm_New( dplasmaTrans, dplasmaNoTrans, 1.0, descZ, (parsec_tiled_matrix_t *)&descZ0, 0.0, descproduct );
 
 #if NO_GPU_DPLASMA
         disable_GPU(parsec_dgemm);

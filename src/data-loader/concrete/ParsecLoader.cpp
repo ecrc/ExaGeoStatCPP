@@ -261,7 +261,7 @@ void ParsecLoader<T>::CompressMatrixHelper(configurations::Configurations &aConf
 
     SYNC_TIME_START();
     MatrixCompress((parsec_context_t *) ExaGeoStatHardware::GetParsecContext(), &ExaGeoStatHardware::GetHicmaParams()->norm_global, upper_lower, L, NT, max_rank, n,
-                   adaptive_decision, tol, send_full_tile, auto_band, gpus, ExaGeoStatHardware::GetHicmaData(), ExaGeoStatHardware::GetParamsKernel());
+                   adaptive_decision, tol, send_full_tile, auto_band, gpus, ExaGeoStatHardware::GetHicmaParams()->dense_contiguous, ExaGeoStatHardware::GetHicmaData(), ExaGeoStatHardware::GetParamsKernel());
 
     SYNC_TIME_PRINT(ExaGeoStatHardware::GetParsecMPIRank(), ("Matrix genneration Matrix norm: norm_global= %le\n", ExaGeoStatHardware::GetHicmaParams()->norm_global));
 }

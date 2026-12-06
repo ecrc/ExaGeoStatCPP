@@ -13,6 +13,7 @@
 **/
 
 #include <hardware/ExaGeoStatHardware.hpp>
+#include <configurations/HiCMAMixedPrecision.hpp>
 #include <data-generators/LocationGenerator.hpp>
 #include <algorithm>
 #include <cstdlib>
@@ -76,8 +77,8 @@ ExaGeoStatHardware::ExaGeoStatHardware(exageostat::configurations::Configuration
         "--NB", to_string(t),
         "--N", to_string(N),
         "--verbose", to_string(v),
-        "--band_dense_dp", to_string(I),
-        "--adaptive_decision", to_string(a),
+        "--band_dense_dp", to_string(aConfigurations.GetMPConfiguration() == "none" ? I : 1000),
+        "--adaptive_decision", to_string(aConfigurations.GetMPConfiguration() == "none" ? a : 1),
         "--time_slots", to_string(J),
         "--cores", to_string(c),
         "--numobj", to_string(K),
@@ -94,6 +95,10 @@ ExaGeoStatHardware::ExaGeoStatHardware(exageostat::configurations::Configuration
 
     // The public accuracy option is the decimal exponent: 8 means 1e-8.
     if (e > 0) new_args.insert(new_args.end(), {"--fixedacc", "1e-" + to_string(e)});
+
+    const auto mpArgs = exageostat::configurations::HiCMAMixedPrecisionArguments(
+        aConfigurations.GetMPConfiguration(), N, t, g, e);
+    new_args.insert(new_args.end(), mpArgs.begin(), mpArgs.end());
 
     // Convert std::vector<std::string> to char** for the new argv
     int new_argc = new_args.size();

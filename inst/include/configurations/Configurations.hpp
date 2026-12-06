@@ -236,6 +236,9 @@ namespace exageostat::configurations {
         CREATE_SETTER_FUNCTION(ObjectsNumber, int, aObjectsNumber, "objectsnumber")
         CREATE_GETTER_FUNCTION(ObjectsNumber, int, "objectsnumber")
 
+        CREATE_SETTER_FUNCTION(MPConfiguration, const std::string&, aPreset, "mpconfiguration")
+        CREATE_GETTER_FUNCTION(MPConfiguration, std::string, "mpconfiguration")
+
         CREATE_SETTER_FUNCTION(AdaptiveDecision, int, aAdaptiveDecision, "adaptivedecision")
         CREATE_GETTER_FUNCTION(AdaptiveDecision, int, "adaptivedecision")
 

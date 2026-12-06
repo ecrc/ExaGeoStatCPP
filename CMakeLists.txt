@@ -67,7 +67,7 @@ if (USE_CUDA)
     list(APPEND STARPU_COMPONENT_LIST "CUDA")
 
     # ---- Enforce CUDA version constraint ----
-    if (CMAKE_CUDA_COMPILER_VERSION VERSION_GREATER_EQUAL "12.0")
+    if (NOT RUNTIME_TYPE STREQUAL "PARSEC" AND CMAKE_CUDA_COMPILER_VERSION VERSION_GREATER_EQUAL "12.0")
         message(FATAL_ERROR
             "CUDA ${CMAKE_CUDA_COMPILER_VERSION} detected. "
             "This project only supports CUDA < 12. Please install an older CUDA toolkit.")
@@ -179,10 +179,7 @@ if(RUNTIME_TYPE STREQUAL "STARPU")
 elseif(RUNTIME_TYPE STREQUAL "PARSEC")
     message(STATUS "Using PaRSEC as the runtime")
     
-    # ExaGeoStatCPP depends on HiCMA-X for PaRSEC
-    # -------------------------------
-    include(ImportStarsH)
-    include(ImportHCore)
+    # The exported HiCMA-X package supplies STARS-H and HCORE as well.
     include(ImportHiCMAX)
 else()
     message(FATAL_ERROR "Unknown RUNTIME_TYPE: ${RUNTIME_TYPE}. Supported values are 'STARPU' or 'PARSEC'.")

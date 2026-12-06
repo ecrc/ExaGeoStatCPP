@@ -29,6 +29,7 @@ aTolerance              [ type = "double" ]
 aSendFullTile           [ type = "int" ]
 aAutoBand               [ type = "int" ]
 aGpus                   [ type = "int" ]
+aDenseContiguous        [ type = "int" ]
 params_kernel           [ type = "starsh_params_t *" ]
 
 aRsvd_oversample [ type = "int" hidden = on ]
@@ -63,7 +64,7 @@ BODY
 
     /* New data_copy and allocate memory on band if not allocated */
 #if !BAND_MEMORY_CONTIGUOUS
-    if( aBandSizeDense < aNT || aAutoBand == 1 || !MEMORY_IN_CHOLEKSY_DP ) {
+    if( aBandSizeDense < aNT || aAutoBand == 1 || !aDenseContiguous ) {
         this_task->data._f_D.data_out = parsec_data_copy_new(data_of_apADesc(m, n), 0, PARSEC_MatrixCompress_FULL_ADT->opaque_dtt, PARSEC_DATA_FLAG_PARSEC_MANAGED);
         if( aGpus > 0 ) { 
 #if defined(PARSEC_HAVE_DEV_CUDA_SUPPORT)
@@ -242,7 +243,7 @@ BODY
         this_task->data._f_A.data_out->device_private = calloc(size, sizeof(double));
 
         /* New nb_elts for data_of(m, n) */
-        (data_of_apADesc(m, n))->nb_elts = size * sizeof(double);
+        (data_of_apADesc(m, n))->span = size * sizeof(double);
 
         /* Copy U to A */
         memcpy((void *)this_task->data._f_A.data_out->device_private,
@@ -268,20 +269,20 @@ extern "C" %{
  */
 parsec_taskpool_t*
 MatrixCompress_constructor(int aUpperLower, int aBandSizeDense, int aNT, int aMaxRank, int aN, double *apNormTmp, double *apNormTile,
-                           int aAdaptiveDecision, int aTolerance, int aSendFullTile, int aAutoBand, int aGpus,
+                           int aAdaptiveDecision, int aTolerance, int aSendFullTile, int aAutoBand, int aGpus, int aDenseContiguous,
                            hicma_parsec_data_t *data, starsh_params_t *params_kernel)
 {
 
     parsec_tiled_matrix_t *apADesc = (parsec_tiled_matrix_t *)&data->dcA;
     // TODO: get */params_tlr->auto_band == 0 &&*/
-    if(aBandSizeDense >= aNT && MEMORY_IN_CHOLEKSY_DP ) {
+    if(aDenseContiguous ) {
         apADesc = (parsec_tiled_matrix_t *)&data->dcAd;
     }
     parsec_tiled_matrix_t *apArDesc = (parsec_tiled_matrix_t *)&data->dcAr;
 
     /* Check input arguments */
-    if (aUpperLower != PlasmaLower) {
-        dplasma_error("STARSH_appr_New", "illegal value of uplo, should be PlasmaLower\n");
+    if (aUpperLower != dplasmaLower) {
+        fprintf(stderr, "illegal value of uplo, should be dplasmaLower\n");
         return NULL;
     }
     
@@ -309,7 +310,7 @@ MatrixCompress_constructor(int aUpperLower, int aBandSizeDense, int aNT, int aMa
     parsec_MatrixCompress_taskpool_t *pTaskpool =
             parsec_MatrixCompress_new(apADesc, apArDesc, aBandSizeDense, aNT, aMaxRank, aN,
                                       apNormTmp, apNormTile, aAdaptiveDecision, aTolerance, aSendFullTile,
-                                      aAutoBand, aGpus, params_kernel);
+                                      aAutoBand, aGpus, aDenseContiguous, params_kernel);
 
     pTaskpool->_g_apNorm = apNormTmp;
     pTaskpool->_g_aRsvd_oversample = rsvd_oversample;
@@ -370,7 +371,7 @@ void MatrixCompress_destructor(parsec_taskpool_t *apTaskpool)
  */
 void MatrixCompress(parsec_context_t *apContext, double *apNormGlobal, int aUpperLower, int aBandSizeDense, int aNT,
                     int aMaxRank, int aN, int aAdaptiveDecision, int aTolerance, int aSendFullTile, int aAutoBand,
-                    int aGpus, hicma_parsec_data_t *data, starsh_params_t *params_kernel)
+                    int aGpus, int aDenseContiguous, hicma_parsec_data_t *data, starsh_params_t *params_kernel)
 {
 
     /* Only for 1 vp */
@@ -385,7 +386,7 @@ void MatrixCompress(parsec_context_t *apContext, double *apNormGlobal, int aUppe
     *apNormGlobal = 0.0;
     parsec_taskpool_t *pTaskpool =
             MatrixCompress_constructor(aUpperLower, aBandSizeDense, aNT, aMaxRank, aN, pNormTmp, pNormTile,
-                                       aAdaptiveDecision, aTolerance, aSendFullTile, aAutoBand, aGpus, data, params_kernel);
+                                       aAdaptiveDecision, aTolerance, aSendFullTile, aAutoBand, aGpus, aDenseContiguous, data, params_kernel);
 
     parsec_context_add_taskpool(apContext, pTaskpool);
     parsec_context_start(apContext);

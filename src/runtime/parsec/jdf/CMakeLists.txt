@@ -40,13 +40,14 @@ file(MAKE_DIRECTORY ${JDF_OUTPUT_DIR})
 foreach (jdf_file ${JDF_FILES})
     get_filename_component(jdf_name ${jdf_file} NAME_WE)
     execute_process(
-            COMMAND ${HICMA_X_BIN_DIR}/parsec-ptgpp -i ${jdf_file} -o ${jdf_name}
-            ERROR_QUIET
+            COMMAND "${EXAGEOSTAT_PARSEC_PTGPP}" -E -i "${jdf_file}" -o "${jdf_name}"
+            WORKING_DIRECTORY "${JDF_OUTPUT_DIR}"
+            RESULT_VARIABLE jdf_result
+            ERROR_VARIABLE jdf_error
     )
-    execute_process(
-            COMMAND mv ${jdf_name}.c ${CMAKE_CURRENT_BINARY_DIR}/generated_jdf/${jdf_name}.c
-            COMMAND mv ${jdf_name}.h ${CMAKE_CURRENT_BINARY_DIR}/generated_jdf/${jdf_name}.h
-    )
+    if(NOT jdf_result EQUAL 0)
+        message(FATAL_ERROR "PaRSEC generation failed for ${jdf_name}: ${jdf_error}")
+    endif()
     list(APPEND JDF_GENERATED_SOURCES ${JDF_OUTPUT_DIR}/${jdf_name}.c)
 endforeach ()
 

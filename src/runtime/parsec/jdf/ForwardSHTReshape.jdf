@@ -7,6 +7,7 @@ extern "C" %{
 
 #include <runtime/parsec/ParsecHeader.h>
 #include <runtime/parsec/JDFHelperFunctions.h>
+#include <runtime/parsec/jdf/JobDescriptionFormat.h>
 
 static void FlmTReshape(double *apFlmT, int aM, double *apTemp, parsec_matrix_block_cyclic_t *apFlmTDesc, int aT) {
 
