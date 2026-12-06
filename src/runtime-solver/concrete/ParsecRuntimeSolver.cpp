@@ -17,6 +17,7 @@
 
 #include <nlopt.hpp>
 #include <stdexcept>
+#include <cstring>
 
 #include <runtime-solver/concrete/ParsecRuntimeSolver.hpp>
 #include <data-analyzer/DataAnalyzer.hpp>
@@ -134,7 +135,9 @@ T ParsecRuntimeSolver<T>::ModelingOperations(unique_ptr<ExaGeoStatData<T>> &aDat
         int parameters_number = aKernel.GetParametersNumbers();
         int max_number_of_iterations = aConfigurations.GetMaxMleIterations();
         // Setting struct of data to pass to the modeling.
-        auto modeling_data = new mModelingData(aData, aConfigurations, *apMeasurementsMatrix, aKernel);
+        T unused_measurement = 0;
+        mModelingData<T> modeling_data(aData, aConfigurations,
+            apMeasurementsMatrix ? *apMeasurementsMatrix : unused_measurement, aKernel);
         // Create nlopt
         double opt_f;
         opt optimizing_function(nlopt::LN_BOBYQA, parameters_number);
@@ -144,7 +147,7 @@ T ParsecRuntimeSolver<T>::ModelingOperations(unique_ptr<ExaGeoStatData<T>> &aDat
         optimizing_function.set_ftol_abs(aConfigurations.GetTolerance());
         // Set max iterations value.
         optimizing_function.set_maxeval(max_number_of_iterations);
-        optimizing_function.set_max_objective(DataModelingAPI, (void *) modeling_data);
+        optimizing_function.set_max_objective(DataModelingAPI, static_cast<void *>(&modeling_data));
         
         // Optimize mle using nlopt.
         optimizing_function.optimize(aConfigurations.GetStartingTheta(), opt_f);
@@ -162,10 +165,9 @@ T ParsecRuntimeSolver<T>::ModelingOperations(unique_ptr<ExaGeoStatData<T>> &aDat
         LOGGER_PRECISION(")")
         LOGGER("")
         
-        // delete modeling_data;
         return optimizing_function.last_optimum_value();
     }
-
+    return T{};
 }
 
 template<typename T>
@@ -196,7 +198,7 @@ double ParsecRuntimeSolver<T>::ParsecDmleTile(Configurations &aConfigurations,co
     int dts = aConfigurations.GetDenseTileSize();
     int p_grid = aConfigurations.GetPGrid();
     int q_grid = aConfigurations.GetQGrid();
-    int nodes = aConfigurations.GetCoresNumber();
+    int nodes = ExaGeoStatHardware::GetHicmaParams()->nodes;
     parsec_matrix_uplo_t uplo = PARSEC_MATRIX_LOWER;
     int rank = ExaGeoStatHardware::GetParsecMPIRank();
     int distance_matrix = aConfigurations.GetDistanceMetric();
@@ -287,12 +289,14 @@ auto *parsec = (parsec_context_t *) ExaGeoStatHardware::GetParsecContext();
         SYNC_TIME_START();
         STARSH_ssdata* sdata = (STARSH_ssdata*)(params_kernel->data);
         sdata->sigma = theta[0];
-        sdata->beta  = theta[1];
+        // ExaGeoStat uses distance/beta; STARSH uses sqrt(2*nu)/beta.
+        sdata->beta  = theta[1] * std::sqrt(2.0 * theta[2]);
         sdata->nu    = theta[2];
-        sdata->beta_time = theta[3];
-        sdata->nu_time   = theta[4];
-        sdata->nonsep_param = theta[5];
-        printf("**** thetas: %f %f %f %f %f %f\n",theta[0],theta[1],theta[2],theta[3],theta[4],theta[5]);
+        if (num_params >= 6) {
+            sdata->beta_time = theta[3];
+            sdata->nu_time = theta[4];
+            sdata->nonsep_param = theta[5];
+        }
         // Generate the covariance matrix.
         hicma_parsec_matrix_generation(parsec, hicma_data, hicma_params, params_kernel);
         SYNC_TIME_PRINT(hicma_params->rank, ("Matrix compression\tband_size_norm= %3d norm_global= %le\n",
@@ -408,6 +412,17 @@ auto *parsec = (parsec_context_t *) ExaGeoStatHardware::GetParsecContext();
         dplasma_dprint(parsec, hicma_params->uplo, (parsec_tiled_matrix_t*)(&hicma_data->dcA));
 #endif
 
+    if (rank == 0) {
+        fprintf(stderr, "EXAGEOSTAT_MP_CONFIG preset=%s mode=%d runtime=%d fp8_enabled=%d mx=%s gemm_sp=%s cache=%d N=%d NB=%d gpus=%d problem=%d noise=%.17g adaptive=%d memory=%d scaling=%d fixedacc=%.17g\n",
+            aConfigurations.GetMPConfiguration().c_str(), hicma_params->kind_of_cholesky,
+            hicma_params->adaptive_decision_runtime, hicma_params->fp8_enabled,
+            hicma_params->mx_format_name ? hicma_params->mx_format_name : "none",
+            hicma_params->gemm_sp_arg ? hicma_params->gemm_sp_arg : "fp32",
+            hicma_params->operand_cache, hicma_params->N, hicma_params->NB,
+            hicma_params->gpus, hicma_params->kind_of_problem, hicma_params->noise, hicma_params->adaptive_decision,
+            hicma_params->adaptive_memory, hicma_params->fp8_scaling, hicma_params->fixedacc);
+    }
+
     if (hicma_params->info != 0) {
         throw std::runtime_error("Likelihood Cholesky failed");
     }
@@ -426,9 +441,25 @@ auto *parsec = (parsec_context_t *) ExaGeoStatHardware::GetParsecContext();
             parsec_context_wait(parsec);
             hicma_parsec_convert_s2d_Destruct(conversion);
         }
-        likelihood_factor = hicma_params->adaptive_memory
-            ? reinterpret_cast<parsec_tiled_matrix_t *>(&hicma_data->dcA)
-            : reinterpret_cast<parsec_tiled_matrix_t *>(&hicma_data->dcAd);
+        // DPLASMA wraps tiles using their datatype/registration metadata.
+        // HiCMA adaptive tiles do not expose that standard descriptor contract.
+        // Materialize the already computed factor in the standard FP64 solve
+        // descriptor; this does not refactor or change precision decisions.
+        auto *source_factor = hicma_parsec_matrix_A(hicma_data, hicma_params);
+        for (int col = 0; col < source_factor->nt; ++col) {
+            for (int row = col; row < source_factor->mt; ++row) {
+                if (source_factor->super.rank_of(&source_factor->super, row, col) != rank) continue;
+                auto *source_data = source_factor->super.data_of(&source_factor->super, row, col);
+                auto *target_data = likelihood_factor->super.data_of(&likelihood_factor->super, row, col);
+                if (!source_data || !target_data || !source_data->device_copies[0] ||
+                    !target_data->device_copies[0])
+                    throw std::runtime_error("Missing host tile in likelihood factor copy");
+                std::memcpy(target_data->device_copies[0]->device_private,
+                    source_data->device_copies[0]->device_private,
+                    static_cast<size_t>(source_factor->mb) * source_factor->nb * sizeof(double));
+            }
+        }
+        if (rank == 0) fprintf(stderr, "LIKELIHOOD_FACTOR descriptor=standard_fp64 source=converted_mixed_factor\n");
     } else {
         auto NT = descC->lmt;
         auto* rank_array = hicma_params->rank_array;
@@ -497,6 +528,15 @@ auto *parsec = (parsec_context_t *) ExaGeoStatHardware::GetParsecContext();
                                                              descZ);
         if (!parsec_dtrsm) {
             throw std::runtime_error("Could not construct likelihood triangular solve");
+        }
+        // DPLASMA's GPU wrapper unconditionally invokes the original
+        // descriptor's registration hooks. Adaptive HiCMA descriptors may
+        // legitimately omit them. Keep this FP64 solve on CPU in that case;
+        // the HiCMA Cholesky precision policy and GPU execution are unchanged.
+        if (!likelihood_factor->super.register_memory ||
+            !likelihood_factor->super.unregister_memory) {
+            hicma_parsec_disable_GPU(parsec_dtrsm);
+            if (rank == 0) fprintf(stderr, "LIKELIHOOD_SOLVE device=CPU reason=descriptor_registration_hooks\n");
         }
 #if NO_GPU_DPLASMA
         disable_GPU(parsec_dtrsm);

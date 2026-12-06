@@ -1,3 +1,6 @@
+#include <algorithm>
+#include <fstream>
+#include <cstdlib>
 
 // Copyright (c) 2017-2024 King Abdullah University of Science and Technology,
 // All rights reserved.
@@ -45,7 +48,7 @@ ParsecGenerator<T>::CreateSyntheticData(Configurations &aConfigurations, exageos
     int dts = aConfigurations.GetDenseTileSize();
     int p_grid = aConfigurations.GetPGrid();
     int q_grid = aConfigurations.GetQGrid();
-    int nodes = aConfigurations.GetCoresNumber();
+    int nodes = ExaGeoStatHardware::GetHicmaParams()->nodes;
     parsec_matrix_uplo_t uplo = PARSEC_MATRIX_LOWER;
     int rank = ExaGeoStatHardware::GetParsecMPIRank();
     int distance_matrix = aConfigurations.GetDistanceMetric();
@@ -70,6 +73,12 @@ ParsecGenerator<T>::CreateSyntheticData(Configurations &aConfigurations, exageos
     LocationGenerator<T>::GenerateLocations(problem_size/p, aConfigurations.GetTimeSlot(), aConfigurations.GetDimension(),
                                             *locations, aConfigurations.GetLocationPattern());
     data->SetLocations(*locations);
+    // The likelihood backend must use the same coordinates as the draw.
+    if (ExaGeoStatHardware::GetHicmaParams()->kind_of_problem == 8) {
+        auto *kernel_data = static_cast<STARSH_ssdata *>(ExaGeoStatHardware::GetParamsKernel()->data);
+        std::copy_n(locations->GetLocationX(), problem_size / p, kernel_data->particles.point);
+        std::copy_n(locations->GetLocationY(), problem_size / p, kernel_data->particles.point + problem_size / p);
+    }
     location l1;
     l1.x = (double *) locations->GetLocationX();
     l1.y = (double *) locations->GetLocationY();
@@ -165,9 +174,7 @@ ParsecGenerator<T>::CreateSyntheticData(Configurations &aConfigurations, exageos
         sym_two_dim_block_cyclic_init(&hicma_data->dcA0, (parsec_matrix_type_t ) matrix_RealDouble,
                 rank, dts, dts, problem_size, problem_size, 0, 0,
                 problem_size, problem_size, p_grid, nodes/p_grid, uplo);
-        const auto *params = ExaGeoStatHardware::GetHicmaParams();
-        const bool dense_matrix = params->band_size_dense >= params->NT && !params->auto_band;
-        hicma_data->dcA0.mat = dense_matrix ? nullptr : parsec_data_allocate((size_t)hicma_data->dcA0.super.nb_local_tiles *
+        hicma_data->dcA0.mat = parsec_data_allocate((size_t)hicma_data->dcA0.super.nb_local_tiles *
                 (size_t)hicma_data->dcA0.super.bsiz *
                 (size_t)parsec_datadist_getsizeoftype(hicma_data->dcA0.super.mtype));
         parsec_data_collection_set_key((parsec_data_collection_t*)&hicma_data->dcA0, "dcA0");
@@ -190,6 +197,20 @@ ParsecGenerator<T>::CreateSyntheticData(Configurations &aConfigurations, exageos
 			fprintf(stderr, "Done Z Vector Generation Phase.\n");
 			fprintf(stderr, "************************************************************\n");
 		}
+
+    // Optional exact input archive for independent LLH validation (single rank).
+    if (const char *directory = std::getenv("EXAGEOSTAT_LLH_INPUT_DIR")) {
+        if (nodes != 1) throw std::runtime_error("LLH input archive requires one MPI rank");
+        auto save = [&](const char *name, const T *values) {
+            std::ofstream out(std::string(directory) + "/" + name, std::ios::binary);
+            std::vector<double> archived(values, values + problem_size);
+            out.write(reinterpret_cast<const char *>(archived.data()), problem_size * sizeof(double));
+            if (!out) throw std::runtime_error("Could not archive LLH inputs");
+        };
+        save("x.bin", locations->GetLocationX());
+        save("y.bin", locations->GetLocationY());
+        save("observations.bin", randomN + problem_size);
+    }
 
     Results::GetInstance()->SetGeneratedLocationsNumber(aConfigurations.GetProblemSize());
     Results::GetInstance()->SetIsLogger(aConfigurations.GetLogger());

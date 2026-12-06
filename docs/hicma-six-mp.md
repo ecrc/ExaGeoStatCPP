@@ -46,3 +46,34 @@ introduced. MX execution validation remains pending Blackwell hardware.
 
 The supplied December 3 configuration note measured NB2048. NB4096 is used
 here by user request; its results must be measured independently.
+
+## Single-likelihood test (test27)
+
+Run in a configured PaRSEC runtime environment, within a one-rank GPU allocation:
+
+```bash
+python3 scripts/test27.py --exe /path/to/Example_Data_Generation_and_Modeling --out test27-results
+```
+
+Defaults: N40960, NB4096, HNB512, one GPU, 12 CPU workers, seed0,
+external theta1:0.1:0.5, matrix accuracy1e-6, exactly one objective callback.
+This is an LLH smoke test, not an optimizer convergence experiment. The current
+synthetic generator supplies its existing normal observations; this test does
+not claim a correlated Gaussian-process simulation validation.
+
+Each configuration runs in a fresh process. The script requires exit0, exactly
+one finite LLH, the expected reported mode8/offline or10/online and resolved
+precision flags, and identical archived coordinate/observation hashes. Raw logs,
+commands, inputs and CSV/JSON summaries are retained; an existing output directory
+is never overwritten. Unsupported configurations have no LLH. `OK_FP16_FALLBACK`
+explicitly identifies a GPU without native FP8. Exit2 means at least one preset
+is unsupported, failed, timed out or used the FP16 fallback; exit0 requires all
+six native configurations to succeed.
+
+The likelihood adapter expands the computed mixed factor to FP64 for logdet and
+solve operations and copies its host tiles into a standard PaRSEC descriptor for
+DPLASMA. This preserves the mixed factor rather than recomputing an FP64
+Cholesky. The backend's adaptive descriptor is not passed directly into DPLASMA's
+datatype/memory-registration wrapper. Additional host memory is therefore used.
+The MP Matern kernel uses a fixed nugget1e-6 and converts the external range to
+STARSH's range convention (backend beta=external beta*sqrt(2*nu)).

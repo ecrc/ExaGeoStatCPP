@@ -99,6 +99,12 @@ ExaGeoStatHardware::ExaGeoStatHardware(exageostat::configurations::Configuration
     const auto mpArgs = exageostat::configurations::HiCMAMixedPrecisionArguments(
         aConfigurations.GetMPConfiguration(), N, t, g, e);
     new_args.insert(new_args.end(), mpArgs.begin(), mpArgs.end());
+    if (aConfigurations.GetMPConfiguration() != "none") {
+        if (aConfigurations.GetKernelName() != "UnivariateMaternStationary")
+            throw std::invalid_argument("MP presets currently require UnivariateMaternStationary");
+        new_args.insert(new_args.end(), {"--kind_of_problem", "8", "--sigma", "1",
+            "--beta", "0.1", "--nu", "0.5", "--noise", "1e-6"});
+    }
 
     // Convert std::vector<std::string> to char** for the new argv
     int new_argc = new_args.size();

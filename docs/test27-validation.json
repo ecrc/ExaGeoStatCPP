@@ -1,0 +1,93 @@
+{
+  "hicma_commit": "e1f791fc987bf4f37f9b0e8494d8b54d6359686a",
+  "hardware": "Hen Quadro GV100, compute capability7.0, CUDA12.4",
+  "N": 40960,
+  "NB": 4096,
+  "HNB": 512,
+  "theta": [
+    1,
+    0.1,
+    0.5
+  ],
+  "accuracy": 1e-06,
+  "results": [
+    {
+      "configuration": "offline-base",
+      "status": "OK_FP16_FALLBACK",
+      "llh": -584732.2822110499,
+      "evaluations": 1,
+      "exit_code": 0,
+      "runtime_config": "{\"N\": \"40960\", \"NB\": \"4096\", \"adaptive\": \"1\", \"cache\": \"0\", \"fixedacc\": \"9.9999999999999995e-07\", \"fp8_enabled\": \"0\", \"gemm_sp\": \"fp32\", \"gpus\": \"1\", \"memory\": \"1\", \"mode\": \"8\", \"mx\": \"none\", \"noise\": \"9.9999999999999995e-07\", \"preset\": \"offline-base\", \"problem\": \"8\", \"runtime\": \"0\", \"scaling\": \"0\"}"
+    },
+    {
+      "configuration": "online-base",
+      "status": "OK_FP16_FALLBACK",
+      "llh": -584732.4349291777,
+      "evaluations": 1,
+      "exit_code": 0,
+      "runtime_config": "{\"N\": \"40960\", \"NB\": \"4096\", \"adaptive\": \"1\", \"cache\": \"0\", \"fixedacc\": \"9.9999999999999995e-07\", \"fp8_enabled\": \"0\", \"gemm_sp\": \"fp32\", \"gpus\": \"1\", \"memory\": \"1\", \"mode\": \"10\", \"mx\": \"none\", \"noise\": \"9.9999999999999995e-07\", \"preset\": \"online-base\", \"problem\": \"8\", \"runtime\": \"1\", \"scaling\": \"0\"}"
+    },
+    {
+      "configuration": "offline-tuned",
+      "status": "UNSUPPORTED",
+      "llh": null,
+      "evaluations": 0,
+      "exit_code": 1,
+      "runtime_config": "{}"
+    },
+    {
+      "configuration": "online-tuned",
+      "status": "UNSUPPORTED",
+      "llh": null,
+      "evaluations": 0,
+      "exit_code": 1,
+      "runtime_config": "{}"
+    },
+    {
+      "configuration": "offline-tuned-mx",
+      "status": "UNSUPPORTED",
+      "llh": null,
+      "evaluations": 0,
+      "exit_code": 1,
+      "runtime_config": "{}"
+    },
+    {
+      "configuration": "online-tuned-mx",
+      "status": "UNSUPPORTED",
+      "llh": null,
+      "evaluations": 0,
+      "exit_code": 1,
+      "runtime_config": "{}"
+    }
+  ],
+  "independent_reference": {
+    "N": 8192,
+    "theta": [
+      1,
+      0.1,
+      0.8
+    ],
+    "accuracy": 1e-12,
+    "cpu_fp64_llh": -341028.5816276485,
+    "comparisons": [
+      {
+        "configuration": "offline-base",
+        "llh": -341028.58162756363,
+        "absolute_difference": 8.486676961183548e-08,
+        "relative_difference": 2.488552988925049e-13
+      },
+      {
+        "configuration": "online-base",
+        "llh": -341028.58162756363,
+        "absolute_difference": 8.486676961183548e-08,
+        "relative_difference": 2.488552988925049e-13
+      }
+    ]
+  },
+  "limitations": [
+    "GV100 FP8 tier uses FP16; no native FP8 validation claimed.",
+    "Tuned modes reject cuBLAS12. MX requires Blackwell.",
+    "Jupiter GH200 native four-preset probe3178698 still pending Priority at last check.",
+    "Only one objective callback per process is validated; no optimizer convergence or multi-rank validation claimed."
+  ]
+}
