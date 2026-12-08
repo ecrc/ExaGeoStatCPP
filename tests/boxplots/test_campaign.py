@@ -35,6 +35,9 @@ class CampaignTest(unittest.TestCase):
    self.assertEqual(run.returncode,2,run.stdout+run.stderr)
    rows=[json.loads(l) for l in (root/'out/campaign.jsonl').read_text().splitlines()]
    fits=[r for r in rows if r['event']=='fit_result'];ev=[r for r in rows if r['event']=='evaluation']
+   self.assertEqual(rows[0]['settings']['NB'],2048)
+   self.assertEqual(rows[0]['settings']['truth'],{'medium':[1,.1,.5],'weak':[1,.03,.5],'strong':[1,.3,.5]})
+   self.assertTrue(all(r['report'].get('status')=='OK' and '--nb' in r['command'] and r['command'][r['command'].index('--nb')+1]=='2048' for r in ev))
    self.assertEqual(len(fits),6);self.assertTrue(all(r['status']=='CAPPED' for r in fits))
    self.assertEqual(len(ev),6);self.assertTrue(all(r['valid'] and 'hicma_parsec_cholesky\t' in r['raw_log'] for r in ev))
    run=subprocess.run(cmd,text=True,capture_output=True)

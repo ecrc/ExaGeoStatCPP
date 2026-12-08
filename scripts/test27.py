@@ -34,7 +34,7 @@ def main():
     parser.add_argument('--exe', required=True, type=Path, help='Example_Data_Generation_and_Modeling executable')
     parser.add_argument('--out', type=Path, default=Path('six-mp-single-llh-' + time.strftime('%Y%m%d-%H%M%S')))
     parser.add_argument('--n', type=int, default=40960)
-    parser.add_argument('--nb', type=int, default=4096)
+    parser.add_argument('--nb', type=int, default=2048)
     parser.add_argument('--hnb', type=int, default=512)
     parser.add_argument('--gpus', type=int, default=1, help='GPUs per run; respect scheduler allocation')
     parser.add_argument('--cores', type=int, default=12)

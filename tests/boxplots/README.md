@@ -23,6 +23,8 @@ python3 -m pip download --dest wheels numpy nlopt
 python3 -m pip install --no-index --find-links wheels numpy nlopt
 ```
 
+Changing tile size does not regenerate or modify these datasets. Use a fresh output directory; older 4096-tile results cannot be resumed with these settings.
+
 Use the separately supplied `blackwell-mp-boxplots.tar.gz` bundle's `paired-inputs` directory (150 datasets; not stored in Git) to match the existing
 Dense campaign exactly. Each directory contains an input manifest, FP64 x-then-y
 coordinate array and observations. The runner verifies byte sizes and hashes.
@@ -54,8 +56,8 @@ python3 scripts/run-mp-boxplots.py --exe "$EXE" --inputs /path/to/paired-inputs 
 ```
 
 Default scope: 3 regimes × 50 seeds × 3 matrix accuracies × 6 configurations =
-2,700 fits, sequential, two GPUs per fit. N=40960, NB=4096, HNB=512; fixed nugget
-1e-6; truths (1, β, .5), β=.03/.1/.3. Start (.8,.08,.8), bounds
+2,700 fits, sequential, two GPUs per fit. N=40960, NB=2048, HNB=512; fixed nugget
+1e-6; truths (1, β, .5), β=.03/.1/.3. True parameters are medium (1,.1,.5), weak (1,.03,.5), and strong (1,.3,.5). Start (.8,.08,.8), bounds
 (.01,.005,.1)–(5,1,2), absolute likelihood-change tolerance 1e-9.
 Native FP8 and native MX configuration checks are mandatory. Zero FP8-tier tiles
 mean that callback did not exercise FP8/MX arithmetic.
@@ -97,3 +99,20 @@ You can pass multiple logs after `--logs`. Outputs: one PNG and PDF each for
 Figures 2–4, `captions.txt`, and `counts.json`. With no logs, only the verified Dense
 boxes appear; the six missing MP groups say Awaiting fits. Weak axes retain the
 requested limits. No missing MP estimates are fabricated.
+
+## Only try the three parameter vectors (no optimization)
+
+```bash
+export EXE=/path/to/Example_Data_Generation_and_Modeling
+export OUT=mp-three-regimes
+bash scripts/run-mp-three-regimes.sh
+```
+
+Runs one LLH per configuration at medium `(1,0.1,0.5)`, weak `(1,0.03,0.5)`,
+and strong `(1,0.3,0.5)`: 18 evaluations total, NB=2048, N=40960, no Dense.
+Defaults: two GPUs, 12 cores, matrix accuracy 1e-6, seed 0. Override with `GPUS`,
+`CORES`, `ACCURACY`, `SEED`, or `LAUNCHER` environment variables. This smoke test
+uses test27's default normal observations; it is not the paired-data scientific
+boxplot campaign. Each regime has raw logs and CSV/JSON summaries. A nonzero exit
+means at least one configuration did not pass. Use the full fit runner above
+when you need converged parameter estimates across 50 paired datasets.

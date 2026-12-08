@@ -13,7 +13,7 @@ import time
 
 from test27 import PRESETS
 
-REGIMES = {'weak': .03, 'medium': .1, 'strong': .3}
+REGIMES = {'medium': .1, 'weak': .03, 'strong': .3}
 FILES = ('locations-fp64.bin', 'observations-fp64.bin')
 
 
@@ -64,7 +64,7 @@ def main():
     lock=(out/'campaign.lock').open('a')
     try: fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
     except BlockingIOError: p.error('this output directory is already in use')
-    settings={'schema':'exageostat-mp-boxplots-v1','N':40960,'NB':4096,'HNB':512,
+    settings={'schema':'exageostat-mp-boxplots-v1','N':40960,'NB':2048,'HNB':512,
               'truth':{r:[1,b,.5] for r,b in REGIMES.items()},'nugget':1e-6,
               'start':[.8,.08,.8],'lower':[.01,.005,.1],'upper':[5,1,2],
               'optimizer':'NLopt LN_BOBYQA','ftol_abs':1e-9,'maxeval':a.maxeval,
@@ -114,7 +114,7 @@ def main():
                         ev=case/f'eval{count:04d}'
                         cmd=[sys.executable,str(Path(__file__).with_name('test27.py')),'--exe',str(exe),
                              '--out',str(ev),'--presets',preset,'--input-dir',str(inputs/regime/f'seed{seed}'),
-                             '--n','40960','--nb','4096','--hnb','512','--gpus',str(a.gpus),
+                             '--n','40960','--nb','2048','--hnb','512','--gpus',str(a.gpus),
                              '--cores',str(a.cores),'--accuracy',str(accuracy),'--seed',str(seed),
                              '--theta',':'.join(format(float(x),'.17g') for x in theta),
                              '--timeout',str(a.timeout),'--launcher',a.launcher]
