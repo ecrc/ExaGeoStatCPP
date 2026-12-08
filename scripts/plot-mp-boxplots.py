@@ -43,7 +43,7 @@ def main():
     if not all(int(r['NB'])==4096 for r in dense): raise ValueError('Dense tile size must be 4096')
     a.out.mkdir(parents=True,exist_ok=True)
     labels=['Dense','Offline\nbase','Online\nbase','Offline\ntuned','Online\ntuned','Offline\ntuned MX','Online\ntuned MX']
-    colors={4:'#d62728',6:'#228833',8:'#aa3377'}
+    colors={5:'#d62728',6:'#228833',8:'#aa3377'}
     captions=[];counts=[]
     for number,(regime,beta) in enumerate([('weak',.03),('medium',.1),('strong',.3)],2):
         fig,axes=plt.subplots(3,1,figsize=(10,3.1),sharex=True,layout='constrained')
@@ -53,7 +53,7 @@ def main():
             elif dv: ax.hlines(dv[0],-.15,.15,color='black')
             for i,preset in enumerate(PRESETS,1):
                 total=0
-                for accuracy,offset in [(4,-.23),(6,0),(8,.23)]:
+                for accuracy,offset in [(5,-.23),(6,0),(8,.23)]:
                     group=[r for r in rows if r['regime']==regime and r['configuration']==preset and r['accuracy']==accuracy]
                     values=[r['theta'][j] for r in group if r['status']=='CONVERGED' and r.get('nlopt_status') in (1,2,3,4)
                             and len(r['theta'])==3 and all(math.isfinite(v) for v in r['theta'])]
@@ -76,7 +76,7 @@ def main():
         from matplotlib.lines import Line2D
         axes[0].legend(handles=[Line2D([0],[0],color=c,lw=5,label=f'$10^{{-{e}}}$') for e,c in colors.items()],title='Matrix accuracy',loc='lower right',bbox_to_anchor=(1,1.02),borderaxespad=0,ncol=3,fontsize=6,title_fontsize=6)
         caption=(f'Figure {number}. Matérn parameter estimates under {regime} correlation (β={beta}), '
-                 'comparing Dense and six mixed-precision configurations over 50 seeds. '
+                 'comparing Dense (NB=4096) and six mixed-precision configurations (NB=2048) over 50 seeds. '
                  'Boxes show quartiles and medians; whiskers span converged estimates. Dashed lines mark truth; colors indicate matrix accuracy. '
                  'Failed, capped, and unfinished fits are excluded.'+(' Weak-regime axes are clipped to the displayed limits.' if regime=='weak' else ''))
         captions.append(caption)

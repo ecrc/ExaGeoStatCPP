@@ -1,118 +1,126 @@
-# Figures 2–4: offline six-configuration parameter fits
+# Blackwell: 18 MP parameter-fitting jobs
 
-Each correlation regime is one figure with three parameter rows and seven method
-groups: Dense, Offline base, Online base, Offline tuned, Online tuned, Offline tuned
-MX, and Online tuned MX. Three colored sub-boxes per MP group denote matrix
-accuracies 1e-4, 1e-6, and 1e-8. Dense has one box. Individual points are omitted.
-Captions are short; per-method completion/failure counts are in `counts.json`.
+Use `scripts/mp-boxplots/`: one script per MP configuration and correlation
+regime. Each script runs **50 seeds at each of three matrix accuracies**
+(1e-5, 1e-6, 1e-8), for 150 fits. All 18 scripts cover 2700 fits; no Dense runs.
+Each accuracy supplies 50 converged estimates for a boxplot of each fitted
+parameter (variance, range, smoothness). Weak, medium and strong all use three
+accuracies. These scripts run full optimization, not single-LLH smoke tests.
 
-## Before disconnecting
+| Configuration | Weak | Medium | Strong |
+| --- | --- | --- | --- |
+| Offline base | `offline-base-weak.sh` | `offline-base-medium.sh` | `offline-base-strong.sh` |
+| Online base | `online-base-weak.sh` | `online-base-medium.sh` | `online-base-strong.sh` |
+| Offline tuned | `offline-tuned-weak.sh` | `offline-tuned-medium.sh` | `offline-tuned-strong.sh` |
+| Online tuned | `online-tuned-weak.sh` | `online-tuned-medium.sh` | `online-tuned-strong.sh` |
+| Offline tuned MX | `offline-tuned-mx-weak.sh` | `offline-tuned-mx-medium.sh` | `offline-tuned-mx-strong.sh` |
+| Online tuned MX | `online-tuned-mx-weak.sh` | `online-tuned-mx-medium.sh` | `online-tuned-mx-strong.sh` |
 
-Build this updated source against the Blackwell HiCMA-X installation using
-`tests/test27/README.md`. The new paired-input loader requires rebuilding the app. After pulling this branch, rebuild your existing configured Blackwell build with `cmake --build /path/to/build-exageostat --parallel 8`.
-The earlier GB200 report validated test27; the full optimizer campaign and this
-new loader still need a hardware pilot before all 2,700 fits.
+## Prepare
 
-Install Python 3, NumPy, and the Python `nlopt` package in your offline environment.
-To prepare wheels, use a connected machine with the **same OS, CPU architecture,
-and Python version** as the offline node (GB200 usually aarch64):
+Pull this branch and rebuild the existing configured Blackwell app:
+
+```bash
+git checkout feature/hicma-x-six-mp-configurations
+git pull --ff-only
+cmake --build /path/to/build-exageostat --parallel 8
+```
+
+Use the Blackwell HiCMA-X installation and library environment described in
+`tests/test27/README.md`. Install Python 3, NumPy and Python `nlopt` before
+disconnecting. For offline installation, download wheels on a connected machine
+with the same OS, CPU architecture and Python version, then transfer them:
 
 ```bash
 python3 -m pip download --dest wheels numpy nlopt
-# Copy wheels to the offline machine, then:
 python3 -m pip install --no-index --find-links wheels numpy nlopt
 ```
 
-Changing tile size does not regenerate or modify these datasets. Use a fresh output directory; older 4096-tile results cannot be resumed with these settings.
+Extract `paired-inputs` from the separately supplied
+`blackwell-mp-boxplots.tar.gz`. The 150 scientific datasets are not in Git.
+Use **current GitHub scripts**, not the old bundle's scripts or source patch.
+Changing tile size does not modify the datasets. Manifests and file hashes are
+verified. Do not use test27's default normal observations for the boxplot fits.
 
-Use the separately supplied `blackwell-mp-boxplots.tar.gz` bundle's `paired-inputs` directory (150 datasets; not stored in Git) to match the existing
-Dense campaign exactly. Each directory contains an input manifest, FP64 x-then-y
-coordinate array and observations. The runner verifies byte sizes and hashes.
-Do not use test27's default normal-observation smoke data for parameter boxplots.
-No network access or downloads occur during the fit runner.
+## Run any one of the 18 jobs
 
-## Hardware pilot
-
-Load the same runtime library paths used by test27. Set `EXE` to the rebuilt
-`Example_Data_Generation_and_Modeling` executable. Allocate one MPI rank and two
-Blackwell GPUs. Preserve the scheduler GPU mask. Run from the repository root:
+Allocate one MPI rank with two Blackwell GPUs and 12 CPU workers. Preserve the
+scheduler's GPU mask. From the repository root:
 
 ```bash
-export EXE=/absolute/path/to/Example_Data_Generation_and_Modeling
-python3 scripts/run-mp-boxplots.py --exe "$EXE" --inputs /path/to/paired-inputs \
-  --out pilot --regimes weak --seeds 0 --accuracies 6 --maxeval 10
+export EXE=/path/to/build-exageostat/examples/end-to-end/Example_Data_Generation_and_Modeling
+export INPUTS=/path/to/paired-inputs
+export OUT_ROOT=/path/to/mp-results-2048-a568
+bash scripts/mp-boxplots/online-base-weak.sh
 ```
 
-This intentionally short pilot will normally be CAPPED (exit 2). Check that all
-six methods produce valid evaluations with the supplied inputs and correct
-precision audit; a cap is not a converged estimate. Each callback uses a fresh
-application process; NLopt BOBYQA runs in Python so backend state is never reused.
+Change the filename to select another configuration/regime. Defaults are two
+GPUs, 12 cores, 2000 evaluations per fit, 1800 seconds per likelihood. Override
+with `GPUS`, `CORES`, `MAXEVAL`, `TIMEOUT`; use `LAUNCHER='srun --ntasks=1'` if
+required inside your allocation. Each job processes its 150 fits sequentially.
+Do not launch all scripts simultaneously on the same GPUs. Use disjoint GPU
+allocations if running different scripts concurrently. Do not launch the same
+script twice against different output roots for the same intended attempt.
 
-## Full experiment (MP only; no Dense runs)
+For all 18 jobs sequentially in one sufficiently long allocation:
 
 ```bash
-python3 scripts/run-mp-boxplots.py --exe "$EXE" --inputs /path/to/paired-inputs \
-  --out figures-2-4 --gpus 2 --cores 12 --maxeval 2000
+for script in scripts/mp-boxplots/*.sh; do
+  bash "$script" || printf 'Incomplete job: %s\n' "$script"
+done
 ```
 
-Default scope: 3 regimes × 50 seeds × 3 matrix accuracies × 6 configurations =
-2,700 fits, sequential, two GPUs per fit. N=40960, NB=2048, HNB=512; fixed nugget
-1e-6; truths (1, β, .5), β=.03/.1/.3. True parameters are medium (1,.1,.5), weak (1,.03,.5), and strong (1,.3,.5). Start (.8,.08,.8), bounds
-(.01,.005,.1)–(5,1,2), absolute likelihood-change tolerance 1e-9.
-Native FP8 and native MX configuration checks are mandatory. Zero FP8-tier tiles
-mean that callback did not exercise FP8/MX arithmetic.
+All runs use N=40960, **NB=2048**, HNB=512, fixed nugget 1e-6. True parameter
+vectors: medium `(1,0.1,0.5)`, weak `(1,0.03,0.5)`, strong `(1,0.3,0.5)`.
+NLopt BOBYQA starts at `(0.8,0.08,0.8)`, bounds `(0.01,0.005,0.1)`–`(5,1,2)`,
+absolute LLH-change tolerance 1e-9. Matrix accuracy is separate from optimizer
+tolerance. Each objective runs a fresh application process and checks exact
+paired input hashes, one finite LLH, and resolved precision configuration.
+Native FP8/MX configuration checks are mandatory; zero FP8-tier tiles do not
+prove FP8/MX arithmetic coverage.
 
-Optional `--launcher 'srun --ntasks=1'` launches each callback through Slurm.
-For separate allocations, use disjoint selectors such as `--regimes medium` or
-`--seeds 0 1 2` and distinct output directories; avoid duplicate case identities.
+## Completion and logs
 
-The same command/output directory resumes by skipping **all existing case
-folders**, including failed, capped, and interrupted attempts. It never retries
-or overwrites them automatically. Settings must match exactly. Keep every log
-when using a new directory for an explicitly selected retry. Conflicting results
-are rejected by the plotter and need an explicit attempt selection.
+Each script writes to `$OUT_ROOT/CONFIGURATION-REGIME/`:
 
-## Log to return
+- `campaign.jsonl`: settings, hashes, provenance, every LLH's full raw output,
+  command, parameter vector, precision audit and final optimizer result.
+- `completion.json`: converged counts and missing seeds for each accuracy.
+- Case directories: detailed logs and final `result.json`.
+
+**A job is complete only at 50/50 converged for each accuracy.** Exit 0 and
+`ALL_SELECTED_FITS_CONVERGED` indicate all selected fits converged. Exit 2 and
+`INCOMPLETE` indicate failed/capped/partial fits remain. Statuses 1–4 are accepted;
+status 5 is capped. Convergence cannot be guaranteed by an evaluation budget.
+Failures and caps never become boxplot estimates or zeros. Existing attempt
+folders are preserved and skipped on rerun; no automatic retry or overwrite.
+Use a fresh output root for changed settings or an explicitly selected retry,
+retain all original evidence, and investigate failures before rerunning.
+Never mix older NB4096 or accuracy1e-4 results with this campaign.
+
+Compress and send all 18 `campaign.jsonl` files plus completion reports:
 
 ```bash
-gzip -k figures-2-4/campaign.jsonl
+find "$OUT_ROOT" -name campaign.jsonl -exec gzip -k {} \;
+(cd "$OUT_ROOT" && tar -czf ../mp-boxplot-logs.tar.gz \
+  */campaign.jsonl.gz */completion.json)
 ```
 
-Send **campaign.jsonl.gz**. This contains settings, input/executable hashes,
-software/GPU provenance, every evaluation's full raw stdout/stderr, exact command,
-theta, LLH, precision audit, and final optimizer result. Each record is flushed
-and fsynced. Also retain the complete output directory and original datasets.
-Only final NLopt statuses 1–4 contribute to boxplots. Status 5 is capped; failures
-and interrupted fits have no accepted final estimate. It may take substantial
-compute time; the script does not promise every fit converges.
-
-## Plot after transferring logs
-
-The plotting machine needs NumPy and matplotlib; it does not need GPUs or NLopt.
+Retain the entire result directory and original datasets. The plotter accepts
+multiple JSONL or JSONL.gz files and rejects conflicting final attempts:
 
 ```bash
-python3 scripts/plot-mp-boxplots.py --logs figures-2-4/campaign.jsonl.gz \
+python3 scripts/plot-mp-boxplots.py --logs "$OUT_ROOT"/*/campaign.jsonl.gz \
   --dense /path/to/verified-dense4096-fits.csv --out figures
 ```
 
-You can pass multiple logs after `--logs`. Outputs: one PNG and PDF each for
-Figures 2–4, `captions.txt`, and `counts.json`. With no logs, only the verified Dense
-boxes appear; the six missing MP groups say Awaiting fits. Weak axes retain the
-requested limits. No missing MP estimates are fabricated.
+The existing Dense NB4096 CSV is a separately labeled reference; MP runs use
+NB2048. Outputs are PNG/PDF per regime, captions and `counts.json`. No individual
+points or fabricated missing estimates. Three MP accuracy boxes are drawn per
+method and parameter. Dense is only read from existing CSV, never rerun.
 
-## Only try the three parameter vectors (no optimization)
-
-```bash
-export EXE=/path/to/Example_Data_Generation_and_Modeling
-export OUT=mp-three-regimes
-bash scripts/run-mp-three-regimes.sh
-```
-
-Runs one LLH per configuration at medium `(1,0.1,0.5)`, weak `(1,0.03,0.5)`,
-and strong `(1,0.3,0.5)`: 18 evaluations total, NB=2048, N=40960, no Dense.
-Defaults: two GPUs, 12 cores, matrix accuracy 1e-6, seed 0. Override with `GPUS`,
-`CORES`, `ACCURACY`, `SEED`, or `LAUNCHER` environment variables. This smoke test
-uses test27's default normal observations; it is not the paired-data scientific
-boxplot campaign. Each regime has raw logs and CSV/JSON summaries. A nonzero exit
-means at least one configuration did not pass. Use the full fit runner above
-when you need converged parameter estimates across 50 paired datasets.
+The earlier GB200 test27 success covered single likelihoods. The paired-input
+loader and full optimization campaign still require a Blackwell hardware pilot.
+For an optional short pilot use `run-mp-boxplots.py` directly with disjoint
+`--out pilot --presets online-base --regimes weak --seeds 0 --accuracies 5 6 8
+--maxeval 10`; a short pilot may cap and does not supply converged estimates.

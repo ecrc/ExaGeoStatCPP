@@ -15,7 +15,7 @@ for name,content in [('x.bin',xy[:n*8]),('y.bin',xy[n*8:]),('observations.bin',(
 print(f'EXAGEOSTAT_PAIRED_INPUT_LOADED N={n}')
 print(': hicma_parsec_cholesky here: wrapper timing')
 print(f': hicma_parsec_cholesky\\tNB= {nb} N= {n} nb_dense_dp= {(n//nb)*(n//nb+1)//2} nb_dense_sp= 0 nb_dense_hp= 0 nb_dense_fp8= 0')
-print(f"EXAGEOSTAT_MP_CONFIG preset={p} mode={8 if p.startswith('offline') else 10} runtime={0 if p.startswith('offline') else 1} fp8_enabled=1 mx={'mxfp8' if mx else 'none'} gemm_sp={'fp32' if base else 'bf16x9'} cache={0 if base else -1} N={n} NB={nb} gpus=2 problem=8 noise=1e-6 adaptive=1 memory=1 scaling=0 fixedacc=1e-6 mx_native={1 if mx else 0} gemm_sp_resolved={0 if base else 2} HNB=512")
+print(f"EXAGEOSTAT_MP_CONFIG preset={p} mode={8 if p.startswith('offline') else 10} runtime={0 if p.startswith('offline') else 1} fp8_enabled=1 mx={'mxfp8' if mx else 'none'} gemm_sp={'fp32' if base else 'bf16x9'} cache={0 if base else -1} N={n} NB={nb} gpus=2 problem=8 noise=1e-6 adaptive=1 memory=1 scaling=0 fixedacc={10**(-int(args['accuracy']))} mx_native={1 if mx else 0} gemm_sp_resolved={0 if base else 2} HNB=512")
 print('0- Model Parameters (variance, range, smoothness): ('+', '.join(args['lb'].split(':'))+') ----> LogLi: -123.5')
 '''
 
@@ -30,7 +30,7 @@ class CampaignTest(unittest.TestCase):
     blob=bytes(size);(inp/name).write_bytes(blob);h[name]=hashlib.sha256(blob).hexdigest()
    (inp/'input-manifest.json').write_text(json.dumps({'hashes':h}))
    exe=root/'fake';exe.write_text(FAKE.replace('PYTHON',sys.executable));exe.chmod(0o755)
-   cmd=[sys.executable,str(ROOT/'scripts/run-mp-boxplots.py'),'--exe',str(exe),'--inputs',str(root/'inputs'),'--out',str(root/'out'),'--regimes','weak','--seeds','0','--accuracies','6','--maxeval','1']
+   cmd=[sys.executable,str(ROOT/'scripts/run-mp-boxplots.py'),'--exe',str(exe),'--inputs',str(root/'inputs'),'--out',str(root/'out'),'--regimes','weak','--seeds','0','--accuracies','5','6','8','--maxeval','1']
    run=subprocess.run(cmd,text=True,capture_output=True)
    self.assertEqual(run.returncode,2,run.stdout+run.stderr)
    rows=[json.loads(l) for l in (root/'out/campaign.jsonl').read_text().splitlines()]
@@ -38,11 +38,33 @@ class CampaignTest(unittest.TestCase):
    self.assertEqual(rows[0]['settings']['NB'],2048)
    self.assertEqual(rows[0]['settings']['truth'],{'medium':[1,.1,.5],'weak':[1,.03,.5],'strong':[1,.3,.5]})
    self.assertTrue(all(r['report'].get('status')=='OK' and '--nb' in r['command'] and r['command'][r['command'].index('--nb')+1]=='2048' for r in ev))
-   self.assertEqual(len(fits),6);self.assertTrue(all(r['status']=='CAPPED' for r in fits))
-   self.assertEqual(len(ev),6);self.assertTrue(all(r['valid'] and 'hicma_parsec_cholesky\t' in r['raw_log'] for r in ev))
+   self.assertEqual(len(fits),18);self.assertTrue(all(r['status']=='CAPPED' for r in fits))
+   self.assertEqual(len(ev),18);self.assertTrue(all(r['valid'] and 'hicma_parsec_cholesky\t' in r['raw_log'] for r in ev))
+   completion=json.loads((root/'out/completion.json').read_text())
+   self.assertEqual(len(completion),18)
+   self.assertTrue(all(not c['complete'] and c['converged']==0 for c in completion))
+   self.assertEqual({r['accuracy'] for r in fits},{5,6,8})
    run=subprocess.run(cmd,text=True,capture_output=True)
    self.assertEqual(run.returncode,2,run.stdout+run.stderr)
    rows=[json.loads(l) for l in (root/'out/campaign.jsonl').read_text().splitlines()]
-   self.assertEqual(sum(r['event']=='evaluation' for r in rows),6)
+   self.assertEqual(sum(r['event']=='evaluation' for r in rows),18)
+
+class WrapperTest(unittest.TestCase):
+ def test_all_eighteen_scopes(self):
+  import shlex
+  sys.path.insert(0,str(ROOT/'scripts'))
+  from test27 import PRESETS
+  files=list((ROOT/'scripts/mp-boxplots').glob('*.sh'))
+  self.assertEqual(len(files),18)
+  for preset in PRESETS:
+   for regime in ('weak','medium','strong'):
+    f=ROOT/'scripts/mp-boxplots'/f'{preset}-{regime}.sh'
+    self.assertTrue(f.is_file())
+    self.assertEqual(subprocess.run(['bash','-n',str(f)]).returncode,0)
+    words=shlex.split(f.read_text().replace('\\\n',' '),comments=True)
+    self.assertEqual(words[words.index('--presets')+1],preset)
+    self.assertEqual(words[words.index('--regimes')+1],regime)
+    self.assertEqual(words[words.index('--accuracies')+1:words.index('--accuracies')+4],['5','6','8'])
+    self.assertNotIn('--seeds',words) # runner default is exactly 0..49
 
 if __name__=='__main__': unittest.main()

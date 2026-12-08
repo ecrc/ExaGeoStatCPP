@@ -29,7 +29,7 @@ def main():
     p.add_argument('--presets', nargs='+', choices=PRESETS, default=list(PRESETS))
     p.add_argument('--regimes', nargs='+', choices=REGIMES, default=list(REGIMES))
     p.add_argument('--seeds', nargs='+', type=int, default=list(range(50)))
-    p.add_argument('--accuracies', nargs='+', type=int, choices=(4, 6, 8), default=[4, 6, 8])
+    p.add_argument('--accuracies', nargs='+', type=int, choices=(5, 6, 8), default=[5, 6, 8])
     p.add_argument('--gpus', type=int, default=2)
     p.add_argument('--cores', type=int, default=12)
     p.add_argument('--maxeval', type=int, default=2000)
@@ -152,7 +152,22 @@ def main():
                     emit('fit_result',case=identity,regime=regime,seed=seed,accuracy=accuracy,configuration=preset,**result)
                     print(identity,result['status'],flush=True)
                     if result['status']!='CONVERGED': failures+=1
-    emit('session_end',selected_unsuccessful_or_partial_fits=failures)
+    completion=[]
+    for regime in a.regimes:
+        for preset in a.presets:
+            for accuracy in a.accuracies:
+                accepted=[]; unfinished=[]
+                for seed in a.seeds:
+                    f=out/f'{regime}-seed{seed}-a{accuracy}-{preset}'/'result.json'
+                    r=json.loads(f.read_text()) if f.exists() else {}
+                    (accepted if r.get('status')=='CONVERGED' and r.get('nlopt_status') in (1,2,3,4) else unfinished).append(seed)
+                completion.append(dict(regime=regime,configuration=preset,accuracy=accuracy,
+                                       required=len(a.seeds),converged=len(accepted),
+                                       complete=len(accepted)==len(a.seeds),unfinished_seeds=unfinished))
+    (out/'completion.json').write_text(json.dumps(completion,indent=2)+'\n')
+    emit('session_end',selected_unsuccessful_or_partial_fits=failures,completion=completion)
+    if failures: print('INCOMPLETE: failed, capped or partial fits remain; see completion.json.',flush=True)
+    else: print('ALL_SELECTED_FITS_CONVERGED',flush=True)
     print(f'Send {out / "campaign.jsonl"} (gzip recommended).',flush=True)
     return 0 if failures==0 else 2
 
