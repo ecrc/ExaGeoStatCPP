@@ -72,6 +72,26 @@ ParsecGenerator<T>::CreateSyntheticData(Configurations &aConfigurations, exageos
     // Generate Locations phase
     LocationGenerator<T>::GenerateLocations(problem_size/p, aConfigurations.GetTimeSlot(), aConfigurations.GetDimension(),
                                             *locations, aConfigurations.GetLocationPattern());
+    // Reuse paired scientific inputs for isolated likelihood callbacks.
+    if (const char *directory = std::getenv("EXAGEOSTAT_PAIRED_INPUT_DIR")) {
+        if (nodes != 1 || p != 1) throw std::runtime_error("Paired inputs require one rank and a univariate kernel");
+        auto read = [&](const char *name, size_t count) {
+            std::ifstream in(std::string(directory) + "/" + name, std::ios::binary | std::ios::ate);
+            if (!in || in.tellg() != static_cast<std::streamoff>(count * sizeof(double)))
+                throw std::runtime_error("Invalid paired input file size");
+            in.seekg(0);
+            std::vector<double> values(count);
+            in.read(reinterpret_cast<char *>(values.data()), count * sizeof(double));
+            if (!in) throw std::runtime_error("Could not read paired inputs");
+            return values;
+        };
+        auto xy = read("locations-fp64.bin", 2 * problem_size);
+        auto z = read("observations-fp64.bin", problem_size);
+        std::copy_n(xy.data(), problem_size, locations->GetLocationX());
+        std::copy_n(xy.data() + problem_size, problem_size, locations->GetLocationY());
+        std::copy_n(z.data(), problem_size, randomN + problem_size);
+        fprintf(stderr, "EXAGEOSTAT_PAIRED_INPUT_LOADED N=%d\n", problem_size);
+    }
     data->SetLocations(*locations);
     // The likelihood backend must use the same coordinates as the draw.
     if (ExaGeoStatHardware::GetHicmaParams()->kind_of_problem == 8) {

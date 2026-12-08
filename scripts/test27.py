@@ -29,6 +29,8 @@ UNSUPPORTED = re.compile(r'--(?:gemm_sp|mx_format)[^\n]*(?:needs|requires|not su
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument('--presets', nargs='+', choices=PRESETS, default=list(PRESETS))
+    parser.add_argument('--input-dir', type=Path, help='paired scientific inputs; no new draw')
     parser.add_argument('--exe', required=True, type=Path, help='Example_Data_Generation_and_Modeling executable')
     parser.add_argument('--out', type=Path, default=Path('six-mp-single-llh-' + time.strftime('%Y%m%d-%H%M%S')))
     parser.add_argument('--n', type=int, default=40960)
@@ -72,7 +74,9 @@ def main():
     env['OMP_NUM_THREADS'] = '1'
     results = []
     reference_hashes = None
-    for preset in PRESETS:
+    if args.input_dir:
+        env['EXAGEOSTAT_PAIRED_INPUT_DIR'] = str(args.input_dir.resolve())
+    for preset in args.presets:
         case = out / preset
         case.mkdir()
         cmd = shlex.split(args.launcher) + [str(exe)] + common + [f'--mp_configuration={preset}']
@@ -135,6 +139,8 @@ def main():
             path = case / name
             if path.is_file() and path.stat().st_size == args.n * 8:
                 hashes[name] = hashlib.sha256(path.read_bytes()).hexdigest()
+        if args.input_dir and f'EXAGEOSTAT_PAIRED_INPUT_LOADED N={args.n}' not in raw:
+            mismatches.append('paired_input_loader')
         if timed_out:
             status, reason = 'TIMEOUT', 'per-preset time limit exceeded'
         elif rc != 0:
@@ -167,7 +173,8 @@ def main():
             writer.writerows(results)
         print(f"{preset:18s} {status:11s} LLH={format(value, '.17g') if status.startswith('OK') else 'N/A'} FP8-tier-tiles={tile_counts.get('fp8', 'N/A')}", flush=True)
     all_passed = all(row['status'] == 'OK' for row in results)
-    print('ALL_SIX_CONFIGURATIONS_PASSED' if all_passed else 'SIX_CONFIGURATION_CHECK_FAILED', flush=True)
+    success_marker = 'ALL_SIX_CONFIGURATIONS_PASSED' if set(args.presets) == set(PRESETS) else 'SELECTED_CONFIGURATIONS_PASSED'
+    print(success_marker if all_passed else 'SIX_CONFIGURATION_CHECK_FAILED', flush=True)
     print(f'Reports and raw logs: {out}', flush=True)
     return 0 if all_passed else 2
 
