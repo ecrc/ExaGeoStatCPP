@@ -29,7 +29,7 @@ def main():
     p.add_argument('--presets', nargs='+', choices=PRESETS, default=list(PRESETS))
     p.add_argument('--regimes', nargs='+', choices=REGIMES, default=list(REGIMES))
     p.add_argument('--seeds', nargs='+', type=int, default=list(range(50)))
-    p.add_argument('--accuracies', nargs='+', type=int, choices=(5, 6, 8), default=[5, 6, 8])
+    p.add_argument('--accuracies', nargs='+', type=int, choices=(4, 6, 8), default=[4, 6, 8])
     p.add_argument('--gpus', type=int, default=2)
     p.add_argument('--cores', type=int, default=12)
     p.add_argument('--maxeval', type=int, default=2000)
