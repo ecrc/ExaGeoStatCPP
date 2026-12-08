@@ -30,7 +30,7 @@ class CampaignTest(unittest.TestCase):
     blob=bytes(size);(inp/name).write_bytes(blob);h[name]=hashlib.sha256(blob).hexdigest()
    (inp/'input-manifest.json').write_text(json.dumps({'hashes':h}))
    exe=root/'fake';exe.write_text(FAKE.replace('PYTHON',sys.executable));exe.chmod(0o755)
-   cmd=[sys.executable,str(ROOT/'scripts/run-mp-boxplots.py'),'--exe',str(exe),'--inputs',str(root/'inputs'),'--out',str(root/'out'),'--regimes','weak','--seeds','0','--accuracies','5','6','8','--maxeval','1']
+   cmd=[sys.executable,str(ROOT/'scripts/run-mp-boxplots.py'),'--exe',str(exe),'--inputs',str(root/'inputs'),'--out',str(root/'out'),'--regimes','weak','--seeds','0','--accuracies','4','6','8','--maxeval','1']
    run=subprocess.run(cmd,text=True,capture_output=True)
    self.assertEqual(run.returncode,2,run.stdout+run.stderr)
    rows=[json.loads(l) for l in (root/'out/campaign.jsonl').read_text().splitlines()]
@@ -43,7 +43,7 @@ class CampaignTest(unittest.TestCase):
    completion=json.loads((root/'out/completion.json').read_text())
    self.assertEqual(len(completion),18)
    self.assertTrue(all(not c['complete'] and c['converged']==0 for c in completion))
-   self.assertEqual({r['accuracy'] for r in fits},{5,6,8})
+   self.assertEqual({r['accuracy'] for r in fits},{4,6,8})
    run=subprocess.run(cmd,text=True,capture_output=True)
    self.assertEqual(run.returncode,2,run.stdout+run.stderr)
    rows=[json.loads(l) for l in (root/'out/campaign.jsonl').read_text().splitlines()]
@@ -64,7 +64,7 @@ class WrapperTest(unittest.TestCase):
     words=shlex.split(f.read_text().replace('\\\n',' '),comments=True)
     self.assertEqual(words[words.index('--presets')+1],preset)
     self.assertEqual(words[words.index('--regimes')+1],regime)
-    self.assertEqual(words[words.index('--accuracies')+1:words.index('--accuracies')+4],['5','6','8'])
+    self.assertEqual(words[words.index('--accuracies')+1:words.index('--accuracies')+4],['4','6','8'])
     self.assertNotIn('--seeds',words) # runner default is exactly 0..49
 
 if __name__=='__main__': unittest.main()

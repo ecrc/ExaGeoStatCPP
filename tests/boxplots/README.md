@@ -2,7 +2,7 @@
 
 Use `scripts/mp-boxplots/`: one script per MP configuration and correlation
 regime. Each script runs **50 seeds at each of three matrix accuracies**
-(1e-5, 1e-6, 1e-8), for 150 fits. All 18 scripts cover 2700 fits; no Dense runs.
+(1e-4, 1e-6, 1e-8), for 150 fits. All 18 scripts cover 2700 fits; no Dense runs.
 Each accuracy supplies 50 converged estimates for a boxplot of each fitted
 parameter (variance, range, smoothness). Weak, medium and strong all use three
 accuracies. These scripts run full optimization, not single-LLH smoke tests.
@@ -96,7 +96,7 @@ Failures and caps never become boxplot estimates or zeros. Existing attempt
 folders are preserved and skipped on rerun; no automatic retry or overwrite.
 Use a fresh output root for changed settings or an explicitly selected retry,
 retain all original evidence, and investigate failures before rerunning.
-Never mix older NB4096 or accuracy1e-4 results with this campaign.
+Never mix older NB4096 or accuracy1e-5 results with this campaign.
 
 Compress and send all 18 `campaign.jsonl` files plus completion reports:
 
@@ -122,5 +122,5 @@ method and parameter. Dense is only read from existing CSV, never rerun.
 The earlier GB200 test27 success covered single likelihoods. The paired-input
 loader and full optimization campaign still require a Blackwell hardware pilot.
 For an optional short pilot use `run-mp-boxplots.py` directly with disjoint
-`--out pilot --presets online-base --regimes weak --seeds 0 --accuracies 5 6 8
+`--out pilot --presets online-base --regimes weak --seeds 0 --accuracies 4 6 8
 --maxeval 10`; a short pilot may cap and does not supply converged estimates.
