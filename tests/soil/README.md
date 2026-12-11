@@ -17,16 +17,19 @@ git pull --ff-only
 export EXA_BUILD=/path/to/build-exageostat
 cmake --build "$EXA_BUILD" --target Soil_MP --parallel 8
 
-# Directory from Soil-Moisture-Train400K-Test100K.zip containing the two CSV files:
-export SPLIT=/path/to/Train400K-Test100K
-python3 scripts/prepare-soil-inputs.py "$SPLIT" soil-inputs --nb 960
+# Folder containing the standalone 400K training CSV:
+export DATA_DIR=/path/to/dataset-folder
+python3 scripts/prepare-soil-inputs.py "$DATA_DIR" soil-inputs \
+  --train-file Soil-400K-Training-Residuals.csv --test 0 --nb 960
 ```
 
 Dataset: https://www.overleaf.com/project/6af44a5a1f36219cf9f69de6/blob/4ca816bdbab2eb6e0b4dc4b14c3b063f5d70f394
 
-Expected source files: `train-exageostat.csv` and `test-exageostat.csv`, no header,
+Use `Soil-400K-Training-Residuals.csv` (400000 rows), no header,
 columns **latitude degrees, longitude degrees, residual soil moisture**. Use the
-provided residuals unchanged; do not subtract the mean again. Preparation writes
+provided residuals unchanged; do not subtract the mean again. The 100K test file is
+not required for estimation. If using the original split ZIP, its training file is
+`train-exageostat.csv`; pass that name with `--train-file`. Preparation writes
 hashed paired input files and an input manifest. It refuses existing output paths.
 
 ## Six commands
@@ -79,3 +82,13 @@ soil subset tests on two GV100 GPUs validated base offline/online paths with FP1
 fallback (not native FP8 or MX). The estimation-only driver is checked again on
 those two base paths. Native tuned/MX full400K execution must be validated on
 Blackwell; no claim is made that the full six400K fits have already been run.
+
+## Temperature datasets
+
+- [Six 2D temperature commands](GFS-2D.md): latitude/longitude, great-circle km.
+- [Six 3D temperature commands](GFS-3D.md): XYZ km, Euclidean distance, fixed 1e-6 nugget.
+
+All workflows return estimation logs and parameters only. The native PaRSEC
+prediction/Fisher port used in the current Shaheen experiments remains isolated
+while full-scale Fisher validation is pending; it is not included in these
+estimation-only Blackwell instructions.
