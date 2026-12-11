@@ -206,3 +206,7 @@ Earlier application tests and independent CPU comparisons are recorded in
 [../../docs/test27-validation.json](../../docs/test27-validation.json).
 The local reporter regression suite includes both the native tab-delimited
 factorization line and the wrapper timing line in the same log.
+
+## Real soil data: estimation only
+
+See [the six soil estimation commands](../soil/README.md) for the 400K training split, logs and parameter export. Prediction and uncertainty are separate.

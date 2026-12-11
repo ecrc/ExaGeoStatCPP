@@ -33,8 +33,25 @@ void hicma_parsec_convert_s2d_Destruct(parsec_taskpool_t *);
 }
 
 #include <data-units/ModelingDataHolders.hpp>
+#include <utilities/OptimizerStopping.hpp>
 #include <utilities/Logger.hpp>
 
+#include <gsl/gsl_sf_bessel.h>
+#include <cmath>
+static void soil_gcd_kernel(int nr,int nc,STARSH_int *ir,STARSH_int *ic,void *rd,void *cd,void *out,int ld) {
+    auto *a=static_cast<STARSH_ssdata*>(rd); auto *b=static_cast<STARSH_ssdata*>(cd);
+    const double rad=std::acos(-1.0)/180.0;
+    double beta=a->beta/std::sqrt(2*a->nu),nu=a->nu;
+    int real_n=std::atoi(std::getenv("SOIL_REAL_N"));
+    for(int j=0;j<nc;++j) for(int i=0;i<nr;++i) {
+        if(ir[i]>=real_n || ic[j]>=real_n) {static_cast<double*>(out)[i+j*ld]=(ir[i]==ic[j]?1.:0.);continue;}
+        double lat1=a->particles.point[ir[i]]*rad, lat2=b->particles.point[ic[j]]*rad;
+        double dl=(a->particles.point[a->particles.count+ir[i]]-b->particles.point[b->particles.count+ic[j]])*rad;
+        double h=std::pow(std::sin((lat1-lat2)/2),2)+std::cos(lat1)*std::cos(lat2)*std::pow(std::sin(dl/2),2);
+        double d=2*6371.0*std::asin(std::sqrt(std::max(0.0,std::min(1.0,h))))/beta;
+        static_cast<double*>(out)[i+j*ld]=d==0?a->sigma+a->noise:a->sigma*std::pow(2.,1-nu)/std::tgamma(nu)*std::pow(d,nu)*gsl_sf_bessel_Knu(nu,d);
+    }
+}
 using namespace std;
 using namespace nlopt;
 
@@ -144,13 +161,15 @@ T ParsecRuntimeSolver<T>::ModelingOperations(unique_ptr<ExaGeoStatData<T>> &aDat
         // Initialize problem's bound.
         optimizing_function.set_lower_bounds(aConfigurations.GetLowerBounds());
         optimizing_function.set_upper_bounds(aConfigurations.GetUpperBounds());
-        optimizing_function.set_ftol_abs(aConfigurations.GetTolerance());
+        exageostat::utilities::ConfigureMLEStopping(optimizing_function, aConfigurations.GetTolerance(), max_number_of_iterations);
         // Set max iterations value.
-        optimizing_function.set_maxeval(max_number_of_iterations);
+        // Maximum evaluations is configured with both tolerances above.
         optimizing_function.set_max_objective(DataModelingAPI, static_cast<void *>(&modeling_data));
         
         // Optimize mle using nlopt.
-        optimizing_function.optimize(aConfigurations.GetStartingTheta(), opt_f);
+        int soil_status=optimizing_function.optimize(aConfigurations.GetStartingTheta(), opt_f);
+        std::cout << "SOIL_NLOPT_STATUS " << soil_status << std::endl;
+        if(std::getenv("SOIL_PREDICT") && (soil_status<1 || soil_status>4)) throw std::runtime_error("Optimizer did not converge; prediction withheld");
         aConfigurations.SetEstimatedTheta(aConfigurations.GetStartingTheta());
         
         auto theta = aConfigurations.GetStartingTheta();
@@ -298,6 +317,7 @@ auto *parsec = (parsec_context_t *) ExaGeoStatHardware::GetParsecContext();
             sdata->nonsep_param = theta[5];
         }
         // Generate the covariance matrix.
+        if(std::getenv("SOIL_TRAIN_CSV") && distance_matrix) params_kernel->kernel=soil_gcd_kernel;
         hicma_parsec_matrix_generation(parsec, hicma_data, hicma_params, params_kernel);
         SYNC_TIME_PRINT(hicma_params->rank, ("Matrix compression\tband_size_norm= %3d norm_global= %le\n",
                                              hicma_params->band_size_norm, hicma_params->norm_global));
@@ -536,7 +556,9 @@ auto *parsec = (parsec_context_t *) ExaGeoStatHardware::GetParsecContext();
         // the HiCMA Cholesky precision policy and GPU execution are unchanged.
         if (!likelihood_factor->super.register_memory ||
             !likelihood_factor->super.unregister_memory) {
+#ifdef EXAGEOSTAT_USE_CUDA
             hicma_parsec_disable_GPU(parsec_dtrsm);
+#endif
             if (rank == 0) fprintf(stderr, "LIKELIHOOD_SOLVE device=CPU reason=descriptor_registration_hooks\n");
         }
 #if NO_GPU_DPLASMA
@@ -668,5 +690,9 @@ double loglik_pre = 0.0;
     }
 #endif
 
+    if(std::getenv("SOIL_REAL_N")) loglik+=0.5*(problem_size-std::atoi(std::getenv("SOIL_REAL_N")))*std::log(2*std::acos(-1.0));
+    Results::GetInstance()->SetLogLikValue(loglik);
+    aData->SetMleIterations(iter_count+1);
+    if(rank==0) fprintf(stderr, "SOIL_EVAL %d %.17g %.17g %.17g %.17g\n",iter_count+1,theta[0],theta[1],theta[2],loglik);
     return loglik;
 }

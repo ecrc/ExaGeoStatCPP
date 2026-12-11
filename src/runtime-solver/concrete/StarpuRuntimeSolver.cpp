@@ -16,6 +16,7 @@
 
 #include <runtime-solver/concrete/StarpuRuntimeSolver.hpp>
 #include <data-units/ModelingDataHolders.hpp>
+#include <utilities/OptimizerStopping.hpp>
 #include <utilities/Logger.hpp>
 #include <linear-algebra-solvers/LinearAlgebraFactory.hpp>
 
@@ -39,9 +40,9 @@ T StarpuRuntimeSolver<T>::ModelingOperations(std::unique_ptr<ExaGeoStatData<T>> 
     // Initialize problem's bound.
     optimizing_function.set_lower_bounds(aConfigurations.GetLowerBounds());
     optimizing_function.set_upper_bounds(aConfigurations.GetUpperBounds());
-    optimizing_function.set_ftol_abs(aConfigurations.GetTolerance());
+    exageostat::utilities::ConfigureMLEStopping(optimizing_function, aConfigurations.GetTolerance(), max_number_of_iterations);
     // Set max iterations value.
-    optimizing_function.set_maxeval(max_number_of_iterations);
+    // Maximum evaluations is configured with both tolerances above.
     optimizing_function.set_max_objective(DataModelingAPI, (void *) modeling_data);
 
     // Optimize mle using nlopt.

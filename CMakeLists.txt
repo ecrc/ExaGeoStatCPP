@@ -351,3 +351,8 @@ if (CREATE_PACKAGE)
     message("\t export PKG_CONFIG_PATH=${CMAKE_INSTALL_PREFIX}/EXAGEOSTATCPP/lib/pkgconfig:$PKG_CONFIG_PATH")
     message("\t ----------------------------------------------------------------------------------------------------------------------------------------------------- ")
 endif ()
+# Real-data estimation only; prediction/uncertainty are separate API operations.
+if(RUNTIME_TYPE STREQUAL "PARSEC")
+    add_executable(Soil_MP examples/soil/SoilEstimation.cpp)
+    target_link_libraries(Soil_MP PUBLIC ExaGeoStatCPP_INTERFACE)
+endif()

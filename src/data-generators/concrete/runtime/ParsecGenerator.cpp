@@ -62,8 +62,8 @@ ParsecGenerator<T>::CreateSyntheticData(Configurations &aConfigurations, exageos
     int initial_seed[4] = {seed, seed, seed, 1};
 
     //normal random generation of e -- ei~problem_size(0, 1) to generate Z
-    auto *randomN = new T[problem_size*100];
-    LAPACKE_dlarnv(3, initial_seed, problem_size*100, (double *) randomN);
+    auto *randomN = new T[problem_size*2];
+    if(!std::getenv("EXAGEOSTAT_PAIRED_INPUT_DIR")) LAPACKE_dlarnv(3, initial_seed, problem_size*2, (double *) randomN);
 
     // Set initial theta values.
     Configurations::InitTheta(aConfigurations.GetInitialTheta(), parameters_number);
@@ -74,7 +74,7 @@ ParsecGenerator<T>::CreateSyntheticData(Configurations &aConfigurations, exageos
                                             *locations, aConfigurations.GetLocationPattern());
     // Reuse paired scientific inputs for isolated likelihood callbacks.
     if (const char *directory = std::getenv("EXAGEOSTAT_PAIRED_INPUT_DIR")) {
-        if (nodes != 1 || p != 1) throw std::runtime_error("Paired inputs require one rank and a univariate kernel");
+        if (p != 1) throw std::runtime_error("Paired inputs require a univariate kernel");
         auto read = [&](const char *name, size_t count) {
             std::ifstream in(std::string(directory) + "/" + name, std::ios::binary | std::ios::ate);
             if (!in || in.tellg() != static_cast<std::streamoff>(count * sizeof(double)))
@@ -123,11 +123,11 @@ ParsecGenerator<T>::CreateSyntheticData(Configurations &aConfigurations, exageos
                                         problem_size, problem_size, p_grid, nodes / p_grid, uplo);
     parsec_matrix_block_cyclic_init(pDesc_Z, PARSEC_MATRIX_DOUBLE, PARSEC_MATRIX_TILE,
                                     rank, dts, dts, problem_size, 1, 0, 0,
-                                    problem_size, 1, 1, 1,
+                                    problem_size, 1, nodes, 1,
                                     1, 1, 0, 0);
     parsec_matrix_block_cyclic_init(pDesc_Z_cpy, PARSEC_MATRIX_DOUBLE, PARSEC_MATRIX_TILE,
                                     rank, dts, dts, problem_size, 1, 0, 0,
-                                    problem_size, 1, 1, 1,
+                                    problem_size, 1, nodes, 1,
                                     1, 1, 0, 0);
     parsec_matrix_block_cyclic_init(pDesc_determinant, PARSEC_MATRIX_DOUBLE, PARSEC_MATRIX_TILE,
                                     rank, dts, dts, 1, 1, 0, 0,
@@ -166,12 +166,14 @@ ParsecGenerator<T>::CreateSyntheticData(Configurations &aConfigurations, exageos
     /* Timer start */
     SYNC_TIME_START();
 
+    if(!std::getenv("EXAGEOSTAT_PAIRED_INPUT_DIR")) {
     ParsecDMatrixGeneration( pParsec_context, (parsec_tiled_matrix_t *)pDesc_C, &l1, &l1, &l1,
                                initial_theta.data(), distance_matrix, "univariate_matern_stationary", pDesc_C->super.lmt );
     SYNC_TIME_PRINT(rank, ("Matrix_generation_DOUBLE" "\tPxQ= %3d %-3d NB= %4d N= %7d HNB= %d : %lf\n",
                 p_grid, nodes/p_grid, dts, problem_size, HNB, sync_time_elapsed));
 
     ParsecDMatrixSetDiagonal(pParsec_context, (parsec_tiled_matrix_t *)pDesc_C, aConfigurations.GetDiagonalAddition());
+    }
     /* Timer start */
     SYNC_TIME_START();
     ParsecDZGeneration( pParsec_context, (parsec_tiled_matrix_t *)pDesc_Z, (double *)&randomN[problem_size] ); //change i in C to 1
