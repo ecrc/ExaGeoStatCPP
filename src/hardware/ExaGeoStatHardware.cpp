@@ -107,7 +107,7 @@ ExaGeoStatHardware::ExaGeoStatHardware(exageostat::configurations::Configuration
     }
 
     if(std::getenv("SOIL_TRAIN_CSV")) {
-        new_args.insert(new_args.end(), {"--kind_of_problem","8","--noise","0"});
+        new_args.insert(new_args.end(), {"--kind_of_problem","8","--noise",std::getenv("GFS_XYZ_BIN") ? "1e-6" : "0"});
         if(aConfigurations.GetMPConfiguration()=="none") new_args.insert(new_args.end(), {"--kind_of_cholesky","5"});
     }
     new_args.insert(new_args.end(), {"--P",std::to_string(aConfigurations.GetPGrid()),"--Q",std::to_string(aConfigurations.GetQGrid())});

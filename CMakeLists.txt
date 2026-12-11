@@ -356,3 +356,8 @@ if(RUNTIME_TYPE STREQUAL "PARSEC")
     add_executable(Soil_MP examples/soil/SoilEstimation.cpp)
     target_link_libraries(Soil_MP PUBLIC ExaGeoStatCPP_INTERFACE)
 endif()
+
+if(RUNTIME_TYPE STREQUAL "PARSEC")
+    add_executable(GFS3D_MP examples/soil/GFS3DEstimation.cpp)
+    target_link_libraries(GFS3D_MP PUBLIC ExaGeoStatCPP_INTERFACE)
+endif()

@@ -90,6 +90,16 @@ ParsecGenerator<T>::CreateSyntheticData(Configurations &aConfigurations, exageos
         std::copy_n(xy.data(), problem_size, locations->GetLocationX());
         std::copy_n(xy.data() + problem_size, problem_size, locations->GetLocationY());
         std::copy_n(z.data(), problem_size, randomN + problem_size);
+        if(std::getenv("GFS_XYZ_BIN")) {
+            if(aConfigurations.GetDimension()!=Dimension3D)
+                throw std::invalid_argument("XYZ paired input requires dimension=3D");
+            const auto xyz=read("xyz-fp64.bin", 3*problem_size);
+            for(int i=0;i<problem_size;++i) {
+                locations->GetLocationX()[i]=xyz[3*i];
+                locations->GetLocationY()[i]=xyz[3*i+1];
+                locations->GetLocationZ()[i]=xyz[3*i+2];
+            }
+        }
         fprintf(stderr, "EXAGEOSTAT_PAIRED_INPUT_LOADED N=%d\n", problem_size);
     }
     data->SetLocations(*locations);

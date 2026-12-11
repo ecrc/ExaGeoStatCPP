@@ -37,6 +37,7 @@ void hicma_parsec_convert_s2d_Destruct(parsec_taskpool_t *);
 #include <utilities/Logger.hpp>
 
 #include <gsl/gsl_sf_bessel.h>
+#include <fstream>
 #include <cmath>
 static void soil_gcd_kernel(int nr,int nc,STARSH_int *ir,STARSH_int *ic,void *rd,void *cd,void *out,int ld) {
     auto *a=static_cast<STARSH_ssdata*>(rd); auto *b=static_cast<STARSH_ssdata*>(cd);
@@ -52,6 +53,27 @@ static void soil_gcd_kernel(int nr,int nc,STARSH_int *ir,STARSH_int *ic,void *rd
         static_cast<double*>(out)[i+j*ld]=d==0?a->sigma+a->noise:a->sigma*std::pow(2.,1-nu)/std::tgamma(nu)*std::pow(d,nu)*gsl_sf_bessel_Knu(nu,d);
     }
 }
+static void soil_xyz_kernel(int nr,int nc,STARSH_int *ir,STARSH_int *ic,void *rd,void *cd,void *out,int ld) {
+ auto *a=static_cast<STARSH_ssdata*>(rd);
+ // C++11 function-local static initialization is synchronized across covariance workers.
+ static const std::vector<double> xyz=[](){
+  std::ifstream f(std::getenv("GFS_XYZ_BIN"),std::ios::binary|std::ios::ate);
+  if(!f)throw std::runtime_error("Missing GFS xyz");
+  auto bytes=f.tellg();std::vector<double> values(bytes/sizeof(double));f.seekg(0);
+  f.read(reinterpret_cast<char*>(values.data()),bytes);if(!f)throw std::runtime_error("Short GFS xyz read");return values;
+ }();
+ int real_n=std::atoi(std::getenv("SOIL_REAL_N"));double beta=a->beta/std::sqrt(2*a->nu),nu=a->nu;
+ for(int j=0;j<nc;++j)for(int i=0;i<nr;++i){
+  auto row=ir[i],col=ic[j];double value=0;
+  if(row>=real_n||col>=real_n)value=(row==col?1.:0.);
+  else {double ds=0;for(int k=0;k<3;++k){double e=xyz[3*row+k]-xyz[3*col+k];ds+=e*e;}double d=std::sqrt(ds)/beta;
+   value=d==0?a->sigma:a->sigma*std::pow(2.,1-nu)/std::tgamma(nu)*std::pow(d,nu)*gsl_sf_bessel_Knu(nu,d);
+   if(row==col)value+=1e-6;
+  }
+  static_cast<double*>(out)[i+j*ld]=value;
+ }
+}
+
 using namespace std;
 using namespace nlopt;
 
@@ -317,7 +339,11 @@ auto *parsec = (parsec_context_t *) ExaGeoStatHardware::GetParsecContext();
             sdata->nonsep_param = theta[5];
         }
         // Generate the covariance matrix.
-        if(std::getenv("SOIL_TRAIN_CSV") && distance_matrix) params_kernel->kernel=soil_gcd_kernel;
+        if(std::getenv("GFS_XYZ_BIN")) {
+            if(aConfigurations.GetDimension()!=Dimension3D || distance_matrix)
+                throw std::invalid_argument("XYZ input requires --dimension=3D --distance_metric=eg");
+            params_kernel->kernel=soil_xyz_kernel;
+        } else if(std::getenv("SOIL_TRAIN_CSV") && distance_matrix) params_kernel->kernel=soil_gcd_kernel;
         hicma_parsec_matrix_generation(parsec, hicma_data, hicma_params, params_kernel);
         SYNC_TIME_PRINT(hicma_params->rank, ("Matrix compression\tband_size_norm= %3d norm_global= %le\n",
                                              hicma_params->band_size_norm, hicma_params->norm_global));
