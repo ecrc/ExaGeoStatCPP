@@ -3,13 +3,15 @@
 import argparse,hashlib,json,math,os,re,shlex,subprocess,time,csv
 from pathlib import Path
 PRESETS=['offline-base','online-base','offline-tuned','online-tuned','offline-tuned-mx','online-tuned-mx']
-p=argparse.ArgumentParser(description=__doc__);p.add_argument('--exe',type=Path,required=True);p.add_argument('--inputs',type=Path,required=True);p.add_argument('--out',type=Path,required=True);p.add_argument('--preset',choices=PRESETS,required=True);p.add_argument('--gpus',type=int,default=2);p.add_argument('--cores',type=int,default=12);p.add_argument('--accuracy',type=int,choices=[4,6,8],default=6);p.add_argument('--maxeval',type=int,default=2000);p.add_argument('--nb',type=int,default=960);p.add_argument('--hnb',type=int,default=240);p.add_argument('--launcher',default='');p.add_argument('--p',type=int,default=1);p.add_argument('--q',type=int,default=1);p.add_argument('--validation',action='store_true');p.add_argument('--diagnostic-fp16-fallback',action='store_true');a=p.parse_args()
+p=argparse.ArgumentParser(description=__doc__);p.add_argument('--starting-theta',default='0.005:100:0.5');p.add_argument('--lb',default='0.000001:0.1:0.1');p.add_argument('--ub',default='1:5000:2');p.add_argument('--exe',type=Path,required=True);p.add_argument('--inputs',type=Path,required=True);p.add_argument('--out',type=Path,required=True);p.add_argument('--preset',choices=PRESETS,required=True);p.add_argument('--gpus',type=int,default=2);p.add_argument('--cores',type=int,default=12);p.add_argument('--accuracy',type=int,choices=[4,6,8],default=6);p.add_argument('--maxeval',type=int,default=2000);p.add_argument('--nb',type=int,default=960);p.add_argument('--hnb',type=int,default=240);p.add_argument('--launcher',default='');p.add_argument('--p',type=int,default=1);p.add_argument('--q',type=int,default=1);p.add_argument('--validation',action='store_true');p.add_argument('--diagnostic-fp16-fallback',action='store_true');a=p.parse_args()
+start=list(map(float,a.starting_theta.split(':')));lower=list(map(float,a.lb.split(':')));upper=list(map(float,a.ub.split(':')))
+if not (len(start)==len(lower)==len(upper)==3 and all(math.isfinite(x) for x in start+lower+upper) and all(0<l<x<u for l,x,u in zip(lower,start,upper))):p.error('Require three finite positive bounds and strictly interior starting parameters')
 a.exe=a.exe.resolve();a.inputs=a.inputs.resolve();a.out=a.out.resolve()
 if not a.exe.is_file() or a.out.exists():p.error('executable missing or output already exists')
 m=json.loads((a.inputs/'input-manifest.json').read_text());assert m['NB']==a.nb
 assert m['physical_n']==((m['train']+a.nb-1)//a.nb)*a.nb
 for name,h in m['hashes'].items():assert hashlib.sha256((a.inputs/name).read_bytes()).hexdigest()==h
-if not a.validation:assert m['train']==400000 and m['test']==100000
+if not a.validation:assert m['train']==400000 and m['test'] in (0,100000)
 assert min(a.gpus,a.cores,a.maxeval,a.p,a.q)>0
 # Never change scheduler GPU visibility. All fits run sequentially.
 a.out.mkdir(parents=True)
@@ -20,7 +22,7 @@ results=[]
 for preset in [a.preset]:
  case=a.out/preset;case.mkdir();runenv=env.copy()
  runenv.pop('SOIL_PREDICT',None);runenv.pop('SOIL_PREDICTION_CHECK',None)
- cmd=shlex.split(a.launcher)+[str(a.exe),'--N='+str(m['physical_n']),'--kernel=UnivariateMaternStationary','--dimension=2D','--computation=exact','--precision=double','--is_synthetic=true','--is_climate_emulator=false',f'--gpus={a.gpus}',f'--cores={a.cores}',f'--dts={a.nb}',f'--hnb={a.hnb}','--distance_metric=gcd',f'--p={a.p}',f'--q={a.q}','--banddensedp=1000','--adaptive_decision=0',f'--mp_configuration={preset}','--starting_theta=0.005:100:0.5','--initial_theta=0.005:100:0.5','--lb=0.000001:0.1:0.1','--ub=1:5000:2',f'--max_mle_iterations={a.maxeval}','--tolerance=9',f'--accuracy={a.accuracy}','--verbose=detailed']
+ cmd=shlex.split(a.launcher)+[str(a.exe),'--N='+str(m['physical_n']),'--kernel=UnivariateMaternStationary','--dimension=2D','--computation=exact','--precision=double','--is_synthetic=true','--is_climate_emulator=false',f'--gpus={a.gpus}',f'--cores={a.cores}',f'--dts={a.nb}',f'--hnb={a.hnb}','--distance_metric=gcd',f'--p={a.p}',f'--q={a.q}','--banddensedp=1000','--adaptive_decision=0',f'--mp_configuration={preset}','--starting_theta='+a.starting_theta,'--initial_theta='+a.starting_theta,'--lb='+a.lb,'--ub='+a.ub,f'--max_mle_iterations={a.maxeval}','--tolerance=9',f'--accuracy={a.accuracy}','--verbose=detailed']
  (case/'command.json').write_text(json.dumps(cmd,indent=2));start=time.monotonic()
  with (case/'raw.log').open('w') as f:rc=subprocess.run(cmd,cwd=case,env=runenv,stdout=f,stderr=subprocess.STDOUT).returncode
  raw=(case/'raw.log').read_text(errors='replace');audits=re.findall(r'^EXAGEOSTAT_MP_CONFIG (.+)$',raw,re.M);status='FAILED';reason='process failed'
