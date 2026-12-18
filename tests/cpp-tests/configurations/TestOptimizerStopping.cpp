@@ -4,42 +4,50 @@
 #include <vector>
 
 namespace {
-struct Objective { int evaluations=0; int shape=0; };
+struct Objective { int evaluations=0; bool flat=false; };
 double likelihood(const std::vector<double>&x,std::vector<double>&,void *ptr) {
     auto &state=*static_cast<Objective*>(ptr);
     ++state.evaluations;
-    if(state.shape==0) return -336192.07626256102;
+    if(state.flat) return -336192.07626256102;
     const double a=(x[0]-81.925034737216)/100.;
     const double b=(x[1]-428.864351123)/1000.;
     const double c=x[2]-.955287977;
-    const double value=-(a*a+b*b+c*c);
-    return state.shape==2 ? std::round(value*1e7)/1e7 : value;
+    return std::exp(-(a*a+b*b+c*c));
 }
-}
-TEST_CASE("MLE stops on flat likelihoods without losing an improving optimum", "[optimizer]") {
-    for(int shape=0;shape<3;++shape) {
-        CAPTURE(shape);
-        Objective state; state.shape=shape;
-        nlopt::opt optimizer(nlopt::LN_BOBYQA,3);
-        optimizer.set_lower_bounds({.0001,1.,.1});
-        optimizer.set_upper_bounds({100000.,20000.,2.});
-        exageostat::utilities::ConfigureMLEStopping(optimizer,1e-9,2000);
-        optimizer.set_max_objective(likelihood,&state);
-        std::vector<double> theta{400.,1000.,.5}; double optimum;
-        const auto status=optimizer.optimize(theta,optimum);
-        REQUIRE((status==nlopt::FTOL_REACHED || status==nlopt::XTOL_REACHED));
-        REQUIRE(state.evaluations<2000);
-        if(shape!=0) REQUIRE(optimum>=-1e-6);
-    }
-}
-TEST_CASE("MLE evaluation cap remains distinct from convergence", "[optimizer]") {
-    Objective state; state.shape=1;
-    nlopt::opt optimizer(nlopt::LN_BOBYQA,3);
+void bounds(nlopt::opt &optimizer) {
     optimizer.set_lower_bounds({.0001,1.,.1});
     optimizer.set_upper_bounds({100000.,20000.,2.});
-    exageostat::utilities::ConfigureMLEStopping(optimizer,1e-9,1);
+}
+}
+TEST_CASE("MLE disables parameter stopping even on a reused optimizer", "[optimizer]") {
+    nlopt::opt optimizer(nlopt::LN_BOBYQA,3);
+    optimizer.set_xtol_rel(1e-2);
+    optimizer.set_xtol_abs(std::vector<double>{1.,2.,3.});
+    exageostat::utilities::ConfigureMLEStopping(optimizer,1e-9,2000);
+    REQUIRE(optimizer.get_ftol_abs()==1e-9);
+    REQUIRE(optimizer.get_xtol_rel()==0.0);
+    for(double tolerance:optimizer.get_xtol_abs()) REQUIRE(tolerance==0.0);
+    REQUIRE(optimizer.get_maxeval()==2000);
+}
+TEST_CASE("MLE smooth likelihood reaches function tolerance", "[optimizer]") {
+    Objective state;
+    nlopt::opt optimizer(nlopt::LN_BOBYQA,3); bounds(optimizer);
+    exageostat::utilities::ConfigureMLEStopping(optimizer,1e-9,2000);
     optimizer.set_max_objective(likelihood,&state);
     std::vector<double> theta{400.,1000.,.5}; double optimum;
-    REQUIRE(optimizer.optimize(theta,optimum)==nlopt::MAXEVAL_REACHED);
-    REQUIRE(state.evaluations==1);
+    REQUIRE(optimizer.optimize(theta,optimum)==nlopt::FTOL_REACHED);
+    REQUIRE(state.evaluations<2000);
+    REQUIRE(optimum>=1.-1e-6);
+}
+TEST_CASE("MLE flat likelihood consumes its evaluation budget", "[optimizer]") {
+    for(int budget: {1,25}) {
+        CAPTURE(budget);
+        Objective state; state.flat=true;
+        nlopt::opt optimizer(nlopt::LN_BOBYQA,3); bounds(optimizer);
+        exageostat::utilities::ConfigureMLEStopping(optimizer,1e-9,budget);
+        optimizer.set_max_objective(likelihood,&state);
+        std::vector<double> theta{400.,1000.,.5}; double optimum;
+        REQUIRE(optimizer.optimize(theta,optimum)==nlopt::MAXEVAL_REACHED);
+        REQUIRE(state.evaluations==budget);
+    }
 }

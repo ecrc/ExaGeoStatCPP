@@ -27,7 +27,7 @@ tar -czf gfs3d-estimation-results.tar.gz results/gfs3d-*
 Run sequentially inside a one-node,one-MPI-rank Blackwell allocation, with allocated
 GPUs and enough memory. Preserve schedulerCUDA_VISIBLE_DEVICES. ChangeGPUS/CORES
 to your allocation. Accuracy6 means1e-6; NB960/HNB240, physicalN400320 with identity
-padding/LL constant removed, absoluteLLtolerance1e-9+parameterxtol1e-8,max2000.
+padding/LL constant removed, absolute LLH tolerance 1e-9 and max 2000 evaluations, with parameter-change stopping disabled.
 The launcher detects3D from the hashed input manifest, checksEuclidean audit and
 nugget, and saves full-precision parameters in order sigma²,beta_km,nu plus LL,
 status,evaluationcount,timing and rawlogs. Return the entire results archive.

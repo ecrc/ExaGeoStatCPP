@@ -54,7 +54,7 @@ for preset in [a.preset]:
    assert 'SOIL_PREDICTION_FINISHED' not in raw
    assert not (case/'predictions.csv').exists()
    status='CONVERGED'
-  reason='';row={'configuration':preset,'status':status,'theta':theta,'llh':ll,'optimizer_status':ns,'likelihood_evaluations':len(re.findall(r'^SOIL_EVAL ',raw,re.M)),'prediction':'not_run','uncertainty':'not_run','parameter_order':['sigma2','beta_km','nu'],'dimension':dimension,'distance':('euclidean_xyz_km' if dimension==3 else 'great_circle_km'),'nugget':(1e-6 if dimension==3 else 0),'optimizer_ftol_abs':1e-9,'optimizer_xtol_rel':1e-8,'seconds':time.monotonic()-start,'runtime':audit}
+  reason='';row={'configuration':preset,'status':status,'theta':theta,'llh':ll,'optimizer_status':ns,'likelihood_evaluations':len(re.findall(r'^SOIL_EVAL ',raw,re.M)),'prediction':'not_run','uncertainty':'not_run','parameter_order':['sigma2','beta_km','nu'],'dimension':dimension,'distance':('euclidean_xyz_km' if dimension==3 else 'great_circle_km'),'nugget':(1e-6 if dimension==3 else 0),'optimizer_ftol_abs':1e-9,'optimizer_xtol_rel':0.0,'optimizer_xtol_abs':0.0,'seconds':time.monotonic()-start,'runtime':audit}
  except Exception as e:reason=str(e);row={'configuration':preset,'status':('CAPPED' if 'optimizer not converged' in reason and 'ns' in locals() and ns==5 else 'FAILED'),'reason':reason,'exit_code':rc,'seconds':time.monotonic()-start}
  results.append(row);(a.out/'summary.json').write_text(json.dumps(results,indent=2)+'\n');print(preset,row['status'],reason,flush=True)
  if row['status']=='FAILED' and not a.validation:break

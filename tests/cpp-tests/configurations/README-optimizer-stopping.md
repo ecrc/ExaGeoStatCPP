@@ -2,16 +2,23 @@ MLE stopping regression checks
 ==============================
 
 Both runtime solvers configure BOBYQA through `utilities/OptimizerStopping.hpp`.
-The existing physical absolute log-likelihood tolerance is unchanged. A relative
-parameter-step tolerance of `1e-8` lets BOBYQA terminate with `XTOL_REACHED` when
-its trust region contracts on a flat or numerically rounded likelihood surface.
-A single non-improving trial is not treated as convergence. This is a local
-stopping criterion, not evidence of global optimality. `MAXEVAL_REACHED` remains
-a capped fit, distinct from `FTOL_REACHED` and `XTOL_REACHED`.
+The helper keeps the configured absolute log-likelihood tolerance and maximum
+likelihood-evaluation budget. Relative and absolute parameter tolerances are
+explicitly zero, including when an optimizer instance is reused. There is no
+parameter-change convergence criterion.
 
-`TestOptimizerStopping.cpp` exercises constant, smoothly improving and rounded
-objectives with heterogeneous parameter scales, plus a one-evaluation cap.
-Run the existing Catch2 test executable with `[optimizer]` to select these cases.
-The same shared helper was additionally validated against NLopt 2.8.0 and an
-isolated PaRSEC real-data test on Shaheen; see the experiment evidence directory
-`outputs/MLE-Stopping-20261211` in the working workspace.
+For the MX reruns, `--tolerance=9 --max_mle_iterations=2000` means an absolute
+LLH tolerance of 1e-9 and at most 2,000 objective evaluations. Matrix accuracy
+(e.g. 1e-6) remains independent. Rebuild ExaGeoStatCPP after pulling this change.
+No HiCMA-X precision configuration is changed.
+
+The LLH tolerance is evaluated by BOBYQA on its accepted progress, not simply
+between the last two trial evaluations. Failures can still distort the search.
+Disabling parameter tolerances does not guarantee the Dense optimum or force a
+numerically unstable objective to attain the LLH tolerance. NLopt numerical
+errors (including roundoff limitations), forced stops and runtime failures must
+remain distinct from converged fits. An evaluation-limit return is capped.
+
+`TestOptimizerStopping.cpp` checks that stale parameter tolerances are cleared,
+a smooth likelihood reaches FTOL_REACHED, and a flat likelihood reaches exact
+budgets of 1 and 25 evaluations. Run the Catch2 executable with `[optimizer]`.
